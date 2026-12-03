@@ -3917,6 +3917,7 @@
 	
 	Di nuovo, un lemma fondamentale per la teoria relazionale, che ci permette di determinare se una data dipendenza funzionale è rispettata o meno, solo in base alla natura degli insiemi considerati.
 	\begin{lemma}{Dipendenze e Chiusura di Attributi}{}
+		\label{lem:lemma_chiusure_attributi}
 		\label{lem:lemma_chiusura_dipendenze}
 		Siano $R$ uno schema di relazione ed $F$ un insieme di dipendenze funzionali su $R$. Si ha che:
 		\[
@@ -4440,7 +4441,7 @@
 	Come abbiamo visto nello scorso capitolo, quando una relazione non è in terza forma normale possono verificarsi problemi di ridondanza, inconsistenza e incongruenza dei dati; per non citare le anomalie di inserimento, aggiornamento e cancellazione che abbiamo sempre visto essere caratteristiche di una relazione non in 3NF. Abbiamo poi visto, mediante alcuni esempi, come fosse possibile decomporre una relazione non buona in più relazioni, ognuna rispettante la 3NF. La \textbf{creazione di una relazione buona} (e in generale di una buona base di dati) \textbf{limita anche al minimo la necessità di scrivere trigger} di controllo sulla modifica dei dati (qualora questi non siano strettamente necessari e legati a dei "vincoli di buonsenso"), che sono operazioni in realtà estremamente onerose per la base di dati.\\
 	Ricordando anche quanto accennato in precedenza, decomporre in modo corretto una relazione vuol dire che \textbf{tutte le informazioni dello schema originale dovranno essere nuovamente disponibili mediante operazione di JOIN}.\\
 	Vediamo qui sotto un ulteriore esempio di decomposizione di schema:
-	\begin{figure}[htbp]
+	\begin{figure}[H]
 		\centering
 		\begin{tikzpicture}[
 			font=\small\sffamily,
@@ -4501,5 +4502,232 @@
 		\end{tikzpicture}
 	\end{figure}
 	Nonostante la chiave della relazione \texttt{Prodotto} sia \texttt{Codice}, notiamo alcune dipendenze funzionali transitive o parziali, come ad esempio PartitaIVAFornitore $\ra$ NomeFornitore, Indirizzo. L'idea che abbiamo seguito in precedenza era dunque di prendere questi attributi che rappresentano "concetti diversi rispetto alla relazione di partenza" e portarli in un'altra relazione, che contiene come chiave l'attributo determinante e come altri attributi i determinati. Otterremo così due schemi: \texttt{Prodotto(Codice, NomeProdotto, Prezzo), Fornitore(PartitaIVA, NomeFornitore, Indirizzo)}. Il dilemma sta adesso nel come ricostruire lo schema in modo che si preservino le informazioni mediante JOIN. Partendo dal modello concettuale si può fare semplicemente effettuando una lettura più accurata della realtà di riferimento e dunque definendo le opportune associazioni tra le entità, tuttavia abbiamo bisogno di un metodo \textit{matematico e sicuro} per operare tale decomposizione in modo corretto.
+	\begin{figure}[htbp]
+		\centering
+		\begin{tikzpicture}[
+			scale=0.9,
+			transform shape,
+			font=\small\sffamily,
+			thick,
+			entity/.style={
+				draw=black,
+				thick,
+				minimum width=2.2cm,
+				minimum height=0.85cm,
+				align=center,
+				font=\bfseries\small
+			},
+			attr/.style={
+				circle,
+				draw=black,
+				fill=white,
+				minimum size=0.22cm,
+				inner sep=0pt
+			},
+			keyattr/.style={
+				circle,
+				draw=black,
+				fill=black,
+				minimum size=0.22cm,
+				inner sep=0pt
+			}
+			]
+			% =====================================================================
+			% ENTITÀ E ASSOCIAZIONE CENTRALE
+			% =====================================================================
+			\node[entity] (forn) at (-3.1, 0) {Fornitore};
+			\node[entity] (prod) at (3.1, 0) {Prodotto};
+			
+			% Rombo dell'associazione più largo per contenere bene "Fornisce"
+			\draw[thick] (-1.05, 0) -- (0, 0.6) -- (1.05, 0) -- (0, -0.6) -- cycle;
+			\node[font=\bfseries\footnotesize] at (0, 0) {Fornisce};
+			
+			% Collegamenti e cardinalità
+			\draw[very thick] (forn.east) -- (-1.05, 0) node[midway, above=2pt, font=\scriptsize] {$(0,N)$};
+			\draw[very thick] (1.05, 0) -- (prod.west) node[midway, above=2pt, font=\scriptsize] {$(1,1)$};
+			
+			% =====================================================================
+			% ATTRIBUTI DI FORNITORE (SINISTRA)
+			% =====================================================================
+			\node[keyattr] (piva) at (-3.1, 1.05) {};
+			\draw[very thick] (forn.north) -- (piva);
+			\node[font=\bfseries\footnotesize, above=3pt] at (piva.north) {PartitaIVA};
+			
+			\node[attr] (nf) at (-4.6, 0.65) {};
+			\draw[very thick] ([yshift=0.18cm]forn.west) -- (nf);
+			\node[font=\bfseries\footnotesize, left=4pt] at (nf.west) {NomeFornitore};
+			
+			\node[attr] (ind) at (-4.6, -0.65) {};
+			\draw[very thick] ([yshift=-0.18cm]forn.west) -- (ind);
+			\node[font=\bfseries\footnotesize, left=4pt] at (ind.west) {Indirizzo};
+			
+			% =====================================================================
+			% ATTRIBUTI DI PRODOTTO (DESTRA)
+			% =====================================================================
+			\node[keyattr] (cod) at (3.1, 1.05) {};
+			\draw[very thick] (prod.north) -- (cod);
+			\node[font=\bfseries\footnotesize, above=3pt] at (cod.north) {Codice};
+			
+			\node[attr] (np) at (4.6, 0.65) {};
+			\draw[very thick] ([yshift=0.18cm]prod.east) -- (np);
+			\node[font=\bfseries\footnotesize, align=left, right=4pt] at (np.east) {Nome\\Prodotto};
+			
+			\node[attr] (prz) at (4.6, -0.65) {};
+			\draw[very thick] ([yshift=-0.18cm]prod.east) -- (prz);
+			\node[font=\bfseries\footnotesize, right=4pt] at (prz.east) {Prezzo};
+			
+		\end{tikzpicture}
+	\end{figure}
+	
+	Prima di poter definire formalmente queste procedure, abbiamo bisogno di alcune definizioni matematiche che fanno capo all'argomento delle dipendenze funzionali e della chiusura di un insieme di attributi. Diamo dunque una definizione:
+	\begin{definizione}{Insiemi equivalenti}{}
+		Siano $F, G$ due insiemi di dipendenze funzionali. $F$ e $G$ si dicono \textbf{equivalenti} se $F^+ = G^+$, e si indica con la seguente notazione: $F \equiv G$.\\
+		Nota importante: F e G \textbf{non contengono} le stesse dipendenze, ma \textbf{le loro chiusure sì}.
+	\end{definizione}
+	E ora un altro lemma altrettanto importante che ci servirà come perno per le procedure che andremo a definire:
+	\begin{lemma}{Chiusure di due insiemi di dipendenze}{}
+		Siano $F, G$ due insiemi di dipendenze funzionali. \textbf{Se} $F \subseteq G^+$ \textbf{allora} $F^+ \subseteq G^+$.
+	\end{lemma}
+	\begin{dimostrazione}{Lemma sulle chiusure}{}
+		Sia $f \in F^+ - F$ una dipendenza in $F^+$ che non compare in $F$.\\
+		Innanzitutto, per ipotesi del lemma, sappiamo che $F \subseteq G^+$, e ciò significa che tutte le dipendenze di F sono derivabili da dipendenze di G mediante gli assiomi di Armstrong ($G \ra F$). Inoltre, sappiamo anche che $f \in F^+$ può essere ottenuta a partire da $F$ applicando gli assiomi di Armstrong ($F \ra F^+$). Da qui dunque segue la catena di uguaglianze finali $G \ra F \ra F^+$, il che vuol dire che da ogni dipendenza di G possiamo arrivare ad una dipendenza di $F^+$ (i nomi sono scambiati rispetto al lemma, ma il concetto è lo stesso).
+	\end{dimostrazione}
+	Questo lemma risulta \textbf{fondamentale} per due ragioni principali:
+	\begin{enumerate}
+		\item Per dimostrare che due insiemi $F$ e $G$ sono equivalenti (cioè che generano le stesse identiche regole, $F^+ = G^+$), non bisogna calcolare gli enormi insiemi esponenziali $F^+$ e $G^+$ per poi confrontarli. Grazie a questo lemma, ci basta verificare che $F \subseteq G^+$ e che $G \subseteq F^+$, ovvero controllare solo le dipendenze "piccole" di partenza usando la chiusura degli attributi.
+		
+		\item Ci permetterà in seguito di "semplificare" l'insieme F eliminando le dipendenze ridondanti (trovando così la cosiddetta \textit{copertura minimale} $G$) e garantendoci che se ogni dipendenza di F si può ottenere a partire da quelle di G, allora anche la chiusura $F^+$ conterrà sempre le stesse dipendenze di prima.
+	\end{enumerate}
+	Tuttavia, il punto 1 rimane ancora parzialmente risolto: nonostante non per dimostrare l'equivalenza di due insiemi non dovremo più calcolarci entrambe le chiusure, dovremo comunque calcolarne almeno una. Operazione che, almeno fino ad ora, richiede tempo esponenziale.\\
+	Utilizziamo a questo punto il primo lemma che abbiamo visto parlando della chiusura di un insieme di attributi (Sezione \ref{lem:lemma_chiusure_attributi}), grazie al quale possiamo fare la seguente osservazione: per verificare se una dipendenza $V \ra W \in F$ appartiene anche a $G^+$ è sufficiente calcolare la chiusura di V rispetto all'insieme di dipendenze $G$: se in questo insieme troviamo anche W allora tale dipendenza di $F$ si trova anche in $G^+$. Viceversa vale a partire dalle dipendenze di $G$ verso $F^+$.
+	\begin{proposizione}{Verificare l'equivalenza di due insiemi di dipendenze}{}
+		Riassumendo quanto osservato finora, per verificare l'equivalenza di due insiemi $F, G$ di dipendenze:
+		\begin{enumerate}
+			\item Prendere una dipendenza $X \ra Y \in F$ e calcolare la chiusura del determinante $X$ rispetto all'insieme di dipendenze $G$ ($X_G^+$) e verificare che tale chiusura contenga il dipendente $Y$.
+			
+			\item Prendere una dipendenza $V \ra W \in G$ e calcolare la chiusura del determinante $V$ rispetto all'insieme di dipendenze $F$ ($V_F^+$) e verificare che tale chiusura contenga il dipendente $W$.
+		\end{enumerate}
+		Se entrambi i casi hanno esito positivo, \textbf{i due insiemi sono equivalenti}.
+	\end{proposizione}
+	\begin{osservazione}{Natura delle chiusure di attributi}{}
+		La seguente osservazione è una banalità e dovrebbe risultare ovvia se si ricorda la definizione di "chiusura di un insieme di attributi", tuttavia è necessario specificare per non fare confusione: la chiusura di un insieme di attributi X è definita \textbf{solo e soltanto} a partire da un insieme di dipendenze F. Cambiando infatti l'insieme di riferimento, potremmo ottenere risultati diversi.
+		\smallbreak
+		
+		Prendiamo in esempio la relazione R = ABCD e supponiamo di voler calcolare $A^+$.
+		\begin{itemize}
+			\item Se l'insieme di dipendenze F definito su R fosse $\{A \ra B, B \ra D\}$, allora la chiusura di A sarebbe ABD.
+			
+			\item Se invece l'insieme F fosse $\{B \ra C, C \ra D\}$ la chiusura di A sarebbe semplicemente A, per riflessività degli assiomi di Armstrong.
+		\end{itemize}
+	\end{osservazione}
+	
+	\section{Decomposizione di uno schema di relazione}
+	Avendo dato (quasi) tutti gli strumenti teorici necessari per normalizzare uno schema di relazione, procediamo con il punto di vista applicativo, vedendo più nel dettaglio come effettuare la \textit{decomposizione di una relazione} e come determinare se una decomposizione è \textit{corretta}.\\
+	Prima di procedere con i due casi, forniamo una definizione formale di \textit{decomposizione}.
+	\begin{definizione}{Decomposizione}{}
+		Sia R uno schema di relazione. Una \textbf{decomposizione} di R è una \textbf{famiglia} $\rho = \{R_1, R_2, \dots, R_k\}$ di \textbf{sottoinsiemi di R la cui unione è uguale alla relazione R di partenza}. Formalmente scriviamo $\bigcup_{i=1}^k R_i = R$.\\
+		Detto in parole povere, se lo schema R è composto da un certo insieme di attributi, decomporlo significa definire dei \textbf{sottoschemi}, ognuno che avrà come attributi un \textbf{sottoinsieme degli attributi di R}. Nota infatti che, per la definizione di decomposizione, non è detto che i vari sottoschemi debbano essere disgiunti.
+	\end{definizione}
+	\begin{osservazione}{Proiezione delle tuple nei sottoschemi}{}
+		Quando decomponiamo uno schema di relazione R, stiamo creando dei sottoschemi contenenti sottoinsiemi di attributi di R. Questo, ricordando l'algebra relazionale, non significa altro che effettuare delle \textbf{proiezioni sugli attributi del sottoschema}.\\
+		Ad esempio, avendo lo schema di relazione R = ABCD, possiamo definire una sua decomposizione $R_1 = ABC, R_2 = AD$ nel seguente modo:
+		\[
+			R_1 = \pi_{ABC}(R)
+		\]
+		\[
+			R_2 = \pi_{AD}(R)
+		\]
+	\end{osservazione}
+	
+	\subsection{Decomposizioni che preservano le dipendenze}
+	Il primo dei due requisiti che si vuole ottenere quando si decompone uno schema di relazione è la \textbf{conservazione di tutte le dipendenze funzionali di partenza}. Ricordandoci che le dipendenze funzionali sono sostanzialmente dei vincoli, questo vuol dire che all'interno degli schemi di relazione risultanti dalla decomposizione dovranno essere comunque presenti, in un modo o nell'altro, tali vincoli.
+	\begin{definizione}{Decomposizione che preserva le dipendenze}{}
+		Sia R uno schema di relazione, F un insieme di dipendenze funzionali su R e $\rho = \{R_1, R_2, \dots, R_k\}$ una decomposizione di R.\\
+		Diciamo che $\rho$ \textbf{preserva F se l'unione delle proiezioni di F sui singoli sottoschemi è equivalente all'insieme F originario}.\\
+		Formalmente, definiamo $\pi_{R_i}(F) = \{X \ra Y | X \ra Y \in F^+, XY \subseteq R_i\}$ come la proiezione dell'insieme di dipendenze F sul sottoschema $R_i$. Per dire che $\rho$ preservi F bisogna avere l'equivalenza $\bigcup_{i=1}^k \pi_{R_i}(F) \equiv F$.
+		\smallbreak
+		
+		La proiezione dell'insieme di dipendenze F su un sottoschema $R_i$ non significa banalmente "scartare da F le dipendenze che non contengono alcun attributo di $R_i$", bensì \textbf{lavorare sulla chiusura dell'insieme F} e prendere quelle dipendenze per cui tutti gli attributi (sia determinanti che determinati) ricadono dentro $R_i$.
+	\end{definizione}
+	Data questa definizione, è importante fare un'osservazione: abbiamo definito l'equivalenza tra due insiemi di dipendenze proprio perché, tramite la decomposizione e la definizione delle proiezioni di F, non è detto che unendo tutte le dipendenze originali riotterremo l'insieme F di partenza. Siamo però certi del fatto che l'insieme che abbiamo ottenuto contenga \textbf{tutte} le dipendenze funzionali della chiusura di F (perché abbiamo definito una proiezione a partire da quello!!!) e dunque verranno rispettate tutte le dipendenze funzionali dello schema.\\
+	Forniamo ora un algoritmo per verificare che $F \subseteq G^+$.
+	\begin{lstlisting}[language=Python]
+		def contenimentoFInG(F, G):
+			for (X -> Y) in F:
+				chiusuraX = calcoloChiusura(X, G)
+				
+				if Y not in chiusuraX: 
+					return False
+				
+			return True
+	\end{lstlisting}
+	Il codice è abbastanza esplicativo, in quanto risulta solo una traduzione più "rigida" di come abbiamo descritto precedentemente a voce la procedura, e la sua dimostrazione di correttezza è una semplice conclusione del primo lemma che abbiamo visto.\\
+	Tuttavia, per il lemma 2, abbiamo che il calcolo di G richiede a sua volta il calcolo della chiusura di F, operazione che, come abbiamo già detto, si esegue in tempo esponenziale. Presentiamo infatti ora un algoritmo che permette di calcolare la $X^+_G$ a partire da F.
+	\begin{lstlisting}[language=Python]
+		def chiusuraXsuGdaF(X, R, F, p):
+			Z = X
+			S = 0
+			k = len(p) // il numero di sottoschemi della decomposizione
+			
+			for i in range(k):
+				chiusuraZ = calcoloChiusura((Z intersect p[i]), F)
+				S = S union (chiusuraZ intersect p[i])
+			
+			while S not subset Z:
+				Z = Z union S
+				for i in range(k):
+					chiusuraZ = calcoloChiusura((Z intersect p[i]), F)
+					S = S union (chiusuraZ intersect p[i])
+			
+			return Z
+	\end{lstlisting}
+	\begin{algoritmo}{Chiusura di X su G a partire da F}{}
+		Innanzitutto, definiamo i parametri del nostro algoritmo:
+		\begin{itemize}
+			\item X, l'insieme del quale vogliamo calcolare la chiusura rispetto a G.
+			
+			\item R, lo schema di relazione di partenza su cui sono definite le dipendenze funzionali.
+			
+			\item F, l'insieme delle dipendenze funzionali definite su R.
+			
+			\item p, una decomposizione di R. Denotiamo con p[i] il sottoschema $R_i$.
+		\end{itemize}
+		La parte complicata dell'algoritmo sta nel capire l'istruzione che aggiorna il valore di S. Analizziamola dall'interno verso l'esterno:
+		\begin{enumerate}
+			\item Interseco Z con $R_i$, in modo da considerare in quel momento \textbf{solo gli attributi che l'insieme ha in comune con il sottoschema attualmente in esame}.
+			
+			\item Calcolo la chiusura di quell'insieme intersezione, in modo da vedere "\textit{quanti attributi posso prendere a partire dalla chiusura}".
+			
+			\item Intersechiamo tale chiusura con il sottoschema $R_i$, dato che ci interessa prendere \textit{solo} gli attributi raggiungibili \textit{all'interno} del sottoschema che stiamo considerando.
+			
+			\item Aggiungiamo tutti i nuovi attributi trovati all'interno dell'insieme S.
+		\end{enumerate}
+		Una volta trovati tutti gli attributi scoperti in modo immediato a partire da Z e i vari sottoschemi, dobbiamo aggiornare Z \textbf{solo se S non è contenuto al suo interno}, perché vorrebbe dire che abbiamo già trovato tutti gli attributi raggiungibili. Ecco il perché della condizione del ciclo while, ed ecco perché ogni volta ricalcoliamo S: dato che Z è coinvolto nel calcolo di S, aggiungendogli sempre attributi avremo la possibilità di "raggiungere" altri attributi dello schema.
+	\end{algoritmo}
+	L'utilità di questi algoritmi sta nel fatto che ci permettono di calcolare \textit{quali dipendenze funzionali vengono conservate nella decomposizione}. Notiamo però una scorciatoia che può prevenire molti calcoli: è inutile controllare le dipendenze $X \ra Y \in F$ per cui $X, Y \in R_i$ dato che, per definizione di decomposizione, noi stiamo partendo da un'istanza legale R, per cui la dipendenza $X \ra Y \in F$ è soddisfatta, e dunque sarà soddisfatta anche in tutti i sottoschemi che contengono quei due sottoinsiemi di attributi.\\
+	Tuttavia, come abbiamo visto con l'algoritmo per il calcolo della chiusura di un insieme di attributi, non c'è la necessità di seguire macchinosamente tutte le istruzioni, anche perché spesso e volentieri sono duplicate o poco intuitive. I trucchi logici che si devono tenere a mente sono i seguenti:
+	
+	\begin{enumerate}
+		\item \textbf{Obiettivo:} Dato uno schema di relazione $R$, un insieme di dipendenze funzionali $F$ e una decomposizione $\rho = \{R_1, \dots, R_k\}$, vogliamo verificare che tutte le dipendenze in $F$ siano conservate (ovvero deducibili a partire dalle proiezioni di $F$ sui singoli sottoschemi $R_i$).
+		
+		\item \textbf{Filtro preliminare (dipendenze direttamente conservate):} Scorriamo le dipendenze di $F$ e ``spuntiamo'' subito quelle che hanno sia il determinante $X$ che il determinato $Y$ interamente contenuti all'interno di uno stesso sottoschema $R_i$ ($XY \subseteq R_i$). Queste dipendenze appartengono per definizione a $\pi_{R_i}(F) \subseteq G$ e sono quindi automaticamente preservate. Se non rimane alcuna dipendenza da verificare, la decomposizione preserva $F$.
+		
+		\item \textbf{Impostazione della verifica per le dipendenze rimanenti:} Per ogni dipendenza $X \to Y \in F$ i cui attributi sono spezzati su più sottoschemi, inizializziamo un insieme ``zaino'' $Z := X$ contenente gli attributi noti di partenza (il determinante) e procediamo a calcolare $X^+_G$ saltando tra le tabelle tramite gli attributi in comune (``ponti'').
+		
+		\item \textbf{Esplorazione dei sottoschemi (il ``passaparola''):} Cerchiamo una relazione $R_i$ che condivida almeno un attributo con il nostro zaino attuale ($Z \cap R_i \neq \emptyset$). Entrati in $R_i$, prendiamo \textbf{tutti} gli attributi dello zaino presenti in quella tabella ($Z \cap R_i$), ne calcoliamo la chiusura rispetto all'insieme originale $F$ e intersechiamo il risultato con $R_i$ stesso:
+		\[
+		(Z \cap R_i)^+_F \cap R_i
+		\]
+		Questa operazione estrae tutti i nuovi attributi determinabili localmente in $R_i$ (sfruttando anche dipendenze derivate in $F^+$ interamente contenute in $R_i$).
+		
+		\item \textbf{Aggiornamento dello zaino e iterazione:} Se l'operazione precedente produce nuovi attributi non ancora presenti in $Z$, li aggiungiamo allo zaino ($Z := Z \cup S$) e ripetiamo l'esplorazione su tutti i sottoschemi $R_1, \dots, R_k$, poiché i nuovi attributi sbloccati possono fungere da ponte per attivare dipendenze in altre tabelle (o riattivare tabelle già visitate in precedenza che ora dispongono di più determinanti).
+		
+		\item \textbf{Condizioni di arresto (successo o fallimento):}
+		\begin{itemize}
+			\item \textbf{Successo (arresto anticipato o finale):} Se in un qualsiasi momento lo zaino $Z$ arriva a contenere tutto il determinato $Y$ (o l'intero schema $R$, dato che gli attributi in $Z$ vengono solo aggiunti e mai rimossi), la dipendenza $X \to Y$ è \textbf{preservata} e possiamo interrompere la verifica per essa. Se tutte le dipendenze di $F$ superano il test, la decomposizione preserva $F$.
+			
+			\item \textbf{Fallimento:} Se dopo aver controllato tutti i sottoschemi $R_1, \dots, R_k$ nessuno di essi riesce più ad aggiungere alcun attributo nuovo allo zaino ($S \subseteq Z$) e nel nostro zaino $Z$ manca ancora almeno un attributo di $Y$ ($Y \not\subseteq Z$), l'algoritmo termina con esito negativo: la dipendenza $X \to Y$ è persa e la decomposizione \textbf{non preserva} $F$.
+		\end{itemize}
+	\end{enumerate}
 	
 \end{document}

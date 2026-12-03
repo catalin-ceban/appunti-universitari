@@ -1115,7 +1115,7 @@
 	\section{Gli stati di un processo}
 	Affinché lo scheduler del sistema operativo possa decidere quando mandare un processo in esecuzione, quando fermarlo e quando farne partire un altro, si attribuisce ad ogni processo uno \textbf{stato}.
 	
-	\begin{figure}[htbp]
+	\begin{figure}[H]
 		\centering
 		\resizebox{0.70\linewidth}{!}{%
 			\begin{tikzpicture}[thick, >=latex]
@@ -4111,5 +4111,407 @@
 	\smallbreak
 	
 	Un'altra acuta osservazione sarebbe la seguente. Abbiamo già detto che il Sistema Operativo non conosce e \textit{non deve} conoscere la struttura fisica dell'Hard Disk, per mantenere il principio di astrazione. E dunque dev'essere proprio quest'ultimo ad occuparsi di implementare l'algoritmo SPTF (tramite i propri circuiti interni e il DMA controller), mentre il SO si occuperà solamente di decidere \textit{quali} richieste inviare, \textit{quando} inviarle e di garantire l'equità tra queste evitando la starvation.
+	
+	\section{I Dischi a Stato Solido (SSD)}
+	Finora abbiamo parlato dei dischi rigidi (Hard Disk) come supporti di memorizzazione di massa, e abbiamo anche discusso delle loro criticità, principalmente ruotanti attorno alle limitazioni meccaniche del dispositivo. In questa nuova sezione introduciamo dei nuovi e più moderni dispositivi di memorizzazione di massa che abbandonano l'approccio lento e meccanico dei dischi rigidi: i \textbf{Dischi a Stato Solido} (\textbf{Solid State Drive}, \textbf{SSD}). Innanzitutto, una prima osservazione: nonostante gli HDD e le SSD siano due dispositivi hardware molto diversi, devono presentarsi al Sistema Operativo sempre con la stessa interfaccia, mettendo dunque a disposizione gli stessi registri e le stesse operazioni. Certo, queste potrebbero (e difatti \textit{sono}) implementate in modo diverso, tuttavia al SO non interessano i dettagli, ma importa l'interfaccia.
+	
+	\subsection{La struttura fisica di una SSD}
+	Una memoria SSD è composta da una struttura fisica molto più complessa e nidificata rispetto a quella di un HDD, che si articola nelle seguenti componenti:
+	\begin{itemize}
+		\item Il \textbf{drive SSD}, ovvero l'effettiva macro-componente che andiamo a montare. Al suo interno, al livello più "alto" di montaggio, sono presenti il \textbf{controller} (quello che il SO dovrà \textit{istruire} in base alle operazioni che il dispositivo dovrà compiere) e una \textbf{memoria DRAM} che funge da \textbf{cache del dispositivo}, per velocizzare le operazioni.
+		
+		\item \textbf{Chip NAND}, che consistono in un insieme di stampi (\textbf{dies}).
+		
+		\item Gli \textbf{stampi} (\textbf{dies}) contengono al loro interno dei \textbf{piani} (\textbf{planes}) capaci di operare in parallelo.
+		
+		\item Ogni plane contiene centinaia di migliaia di \textbf{blocchi} (\textbf{blocks}).
+		
+		\item Ogni blocco è suddiviso in \textbf{pagine} (\textbf{pages}), tipicamente 256 da 4KB per blocco.
+		
+		\item Ogni pagina è composta da migliaia di \textbf{celle} (\textbf{cells}), ciascuna capace di immagazinare uno o più bit di informazione (a seconda del tipo di cella). Possiamo infatti avere celle di tipo \textbf{SLC (Single-Level Cell), MLC (Multi-Level), TLC (Triple-Level), QLC (Quad-Level)}.
+	\end{itemize}
+	Di seguito uno schema rappresentativo di questa struttura, molto complessa ma che si spera sarà più chiara con una figura rappresentativa.
+	\begin{center}
+		\includegraphics{images/struttura_ssd.png}
+	\end{center}
+	
+	\subsection{Operazioni sulle SSD}
+	La differenza sostanziale presentata dalle SSD in confronto agli HDD, oltre alla struttura fisica molto più complessa, riguarda le operazioni messe a disposizione e i vincoli da esse imposte.
+	\begin{description}
+		\item [READ (Lettura):] legge i dati \textbf{a livello di pagina}, e impiega un tempo medio nell'ordine dei 25-100 $\mu s$.
+		
+		\item[PROGRAM (Scrittura):] scrive i dati a livello di singola pagina, in un tempo che si aggira tra i 200 e i 900 $\mu s$. Il vincolo imprescindibile di questa operazione è che si può scrivere \textbf{solo ed esclusivamente su una pagina vuota}, precedentemente cancellata e dunque marcata come \textbf{STALE}. L'operazione di PROGRAM infatti può solo cambiare i bit della pagina da 1 a 0, ma non viceversa. L'impossibilità di scrivere su una pagina non cancellata è una diretta conseguenza della dualità con l'operazione di cancellazione.
+		
+		\item[ERASE (Cancellazione):] si occupa di \textbf{cancellare un intero blocco di pagine}, impostando tutti i bit delle pagine a 1. Ecco perché la scrittura può avvenire solo su una pagina già marcata come cancellata.
+	\end{description}
+	Dunque, ci si potrebbe aspettare che l'operazione di sostituzione di una nuova pagina A' ad una pagina A consista nel copiare tutte le pagine di quel blocco in RAM, cancellare il blocco e successivamente ricopiare tutte le pagine (con A' al posto di A) nel blocco appena cancellato. Per quanto questo approccio sia semplice, è anche molto ingenuo: se dovessimo operare questa struttura per un grande blocco di dati, ciò bloccherebbe il singolo plane per un periodo di tempo uguale all'ERASE e alle successive scritture (circa 5 ms).\\
+	Inoltre, un limite fisico da tenere a mente per quanto riguarda le celle delle SSD è il fatto che queste siano \textbf{soggette ad usura}: dopo un certo numero di scritture sulla cella (siano esse PROGRAM o ERASE) questa perde la carica elettrica al suo interno e diventa inutilizzabile. Per prevenire tale fenomeno, il controller SSD dovrà bilanciare il più possibile il consumo delle celle.
+	
+	\subsection{La Flash Transition Layer}
+	Ad adempiere a questo compito ci pensa un pezzo di software situato all'interno del controller della SSD, che si occupa di gestire tutta la logica dietro alle operazioni del drive: la \textbf{Flash Transition Layer (FTL)}.\\
+	Questo firmware gestisce operazioni di diverso tipo.
+	\begin{description}
+		\item[Mapping Table:] il FTL tiene al suo interno una mappa delle corrispondenze tra indirizzo logico (LPA) e indirizzo fisico di una pagina in memoria. Sarà utile per indirizzare "in tempo costante" le pagine in base all'indirizzo logico fornito. Per tenere traccia di tante pagine è richiesta una tabella molto ampia, che per pagine di 4KB l'una può occupare fino ad 1GB di memoria DRAM per TB di memoria SSD.
+		
+		\item [Out-of-Place Writes:] quando il Sistema Operativo chiede di aggiornare un dato già esistente, non viene toccata la vecchia pagina fisica in cui questo risiedeva, bensì la nuova pagina di memoria viene inserita nella \textbf{prima pagina libera del blocco} e la vecchia pagina viene marcata come \textbf{STALE} (scaduta/invalida) ma \textbf{non viene fisicamente cancellata}, in quanto quel lavoro è delegato ad un'altra componente sempre gestita dal firmware del controller.
+		
+		\item[Garbage Collection:] si tratta della componente che si occupa di cancellare effettivamente dal disco le pagine marcate come scadute. Opera solitamente (salvo casi estremi) quando il drive è a riposo ed esegue le seguenti operazioni:
+		\begin{enumerate}
+			\item Prende il blocco che contiene al suo interno il maggior numero di pagine invalide (detto \textit{victim, vittima}).
+			
+			\item Prende le pagine valide di quel blocco (che in proporzione saranno poche) e le copia in un blocco di memoria libero.
+			
+			\item Ora che il blocco vittima contiene al suo interno tutte pagine non valide, il Garbage Collector lancia l'operazione di ERASE (che ricordiamo opera \textit{a livello di blocco}) per rendere quel blocco libero per la memorizzazione dei dati.
+		\end{enumerate}
+	\end{description}
+	
+	\begin{osservazione}{Write Amplification Factor (WAF)}{}
+		Il Garbage Collector genera un grave effetto collaterale, detto \textbf{Write Amplification}. Ragionandoci, è un effetto molto naturale data la natura delle operazioni del GC: se ogni volta viene liberato un blocco con tante pagine invalide, a lungo andare avremo solo blocchi con pagine valide, e dunque un numero \textit{maggiore} di pagine da copiare dal blocco vittima al nuovo blocco.\\
+		Tale criticità è misurata dal \textit{Write Amplification Factor}: ad esempio, un WAF = 10 significa che per ogni pagina scritta dal SO il chip ne deve riscrivere 10 fisicamente su disco (perché ha liberato un blocco con 9 pagine valide).
+	\end{osservazione}
+	
+	\begin{proposizione}{Over-Provisioning}{}
+		La soluzione al problema della Write Amplification è la cosiddetta tecnica dell'\textbf{Over-Provisioning}: si predispone una parte di memoria "extra" che il drive \textbf{possiede} ma che il Sistema Operativo \textbf{non vede mai}, proprio per evitare che vada a scrivere su quegli indirizzi logici. In questo modo si evita che la memoria possa diventare \textit{effettivamente piena}, e potrà essere solo il firmware FTL ad accedere a quelle aree "nascoste" per situazioni di emergenza.\\
+		Più spazio segreto c'è, più tempo può aspettare la FTL per attivare il Garbage Collector.
+	\end{proposizione}
+	
+	Come anticipato prima, le celle di memoria (e di conseguenza i blocchi) sono soggetti ad usura più velocemente maggiore è il numero di cicli P/E effettuati su di esse. Il firmware deve dunque "mitigare" questa situazione, impedendo che alcuni blocchi muoiano troppo prima di altri. Questo può essere ottenuto in due modi:
+	\begin{description}
+		\item [Dynamic Wear Levelling:] le scritture dei dati vengono indirizzati sui blocchi \textit{più giovani}, ovvero quelli che sono stati soggetto di un numero minore di cicli P/E.
+		
+		\item[Static Wear Levelling:] ci sono dati che l'utente non modifica mai, come il codice del kernel del SO. Secondo questa tecnica, la FTL si occupa periodicamente di spostare tali dati in blocchi \textit{giovani}, in modo da "forzarne l'invecchiamento".
+	\end{description}
+	
+	Inoltre, per il principio di astrazione, il file system e l'FTL dell'SSD rimangono logicamente separati, ma devono comunicare in qualche modo per evitare disastri prestazionali. Vengono messi dunque a disposizione due comandi fondamentali per quando si lavora con l'SSD:
+	\begin{description}
+		\item [TRIM:] si occupa di \textbf{marcare tutti i blocchi contenenti file eliminati come STALE}, in modo che poi il Garbage Collector possa definitivamente cancellarli con l'operazione di ERASE. Per fare un esempio pratico, supponiamo di aver eliminato definitivamente i file dal cestino del nostro computer: senza TRIM, il Garbage Collector vedrebbe quelle aree di memoria come "utili", e non andrebbe a sostituirle o eliminarle. A lungo andare, verrebbero conservati tantissimi blocchi inutili. Con il comando TRIM, invece, questo problema viene risolto, marcando con STALE tutti i blocchi contenenti file inutilizzati e "logicamente cancellati".
+		
+		\item[FLUSH:] si tratta del comando che si occupa di \textbf{trasferire definitivamente i dati dalla DRAM alla memoria SSD}. Funziona esattamente come per gli HDD: per evitare che il SO riceva un segnale solo quando i dati sono stati effettivamente scritti (che per gli HDD sarebbe stato un tempo nell'ordine dei millisecondi) viene mandato un segnale quando i dati da scrivere sono arrivati all'interno della memoria DRAM Cache della memoria, che presenta dei tempi di accesso molto più brevi. Il comando FLUSH permette proprio di rendere permanente questo cambiamento.
+	\end{description}
+	
+	\subsection{Prestazioni di una SSD}
+	Al contrario di un HDD, una SSD non ha alcun componente meccanico da attendere, e dunque un'operazione su blocchi di memoria sequenziali richiede praticamente lo stesso tempo di una ad accesso casuale (si parla dell'ordine di 80-100 $\mu s$, al fronte degli 8 ms di un HDD). Tuttavia la vera forza di una SSD risiede nelle operazioni \textit{in parallelo}: proprio grazie alla sua struttura fisica suddivisa in \textit{dies}, ognuno di questi può lavorare indipendentemente dagli altri, rendendo la parallelizzazione la cosa più naturale. Il punto è dunque che la SSD possiede le capacità per lavorare in parallelo e produrre ottimi risultati, e dunque il SO deve inviare \textit{tante richieste insieme} (ampliare la cosiddetta \textit{queue depth}), proprio per sfruttarne il potenziale (aumentando quello che si chiama \textit{IOPS, I/O-Per-Second}).
+	\smallbreak
+	
+	Tuttavia, è ovvio che durante un numero massiccio di scritture si verifichino dei cali di prestazione, in quanto:
+	\begin{itemize}
+		\item I primi dati potranno essere accolti all'interno della DRAM interna alla SSD, garantendo la velocità massima di scrittura ($\approx 3000 MB/s$).
+		
+		\item Esaurito lo spazio sulla DRAM, i dati dovranno essere direttamente scritte su celle di tipo TLC/QLC, che richiedono un campionamento preciso del voltaggio trasmesso in modo da memorizzare il bit corretto ($\approx 1100 MB/s$)
+		
+		\item Se le celle SSD risultano essere piene, dovrà venir attivato il Garbage Collector in contemporanea all'operazione di scrittura per permettere di liberare altri blocchi di memoria (nota: questo parallelismo è possibile grazie alla natura parallela dei dies e dei planes, in quanto magari la scrittura opera su un blocco ed il GC ne libera altri) ($\approx 550 MB/s$).
+	\end{itemize}
+	
+	\begin{osservazione}{Ciclo di vita di una SSD}{}
+		Come abbiamo già detto, in seguito ad un numero elevato di cicli P/E le celle della SSD tendono a degradarsi. Il ciclo vitale di una SSD si misura mediante il parametro TBW (TeraBytes Written), inversamente proporzionale al WAF: minore sarà quest'ultimo, minore sarà l'overhead di un ciclo su una cella e maggiore sarà la vita (dunque il numero possibile di terabytes scrivibili) di una memoria.
+	\end{osservazione}
+	
+	\begin{proposizione}{Algoritmi di scheduling per SSD}{}
+		Al contrario di quanto avveniva con i dischi a stato solito, per le SSD è pressoché inutile inventarsi dei complessi algoritmi di scheduling delle richieste I/O, in quanto non vige più il limite meccanico della rotazione e della testina, in quanto tutto viene eseguito più a livello software dalle SSD grazie alla FTL.
+	\end{proposizione}
+	
+	\begin{proposizione}{Algoritmi di scheduling migliorati per HDD}{}
+		Siccome il SO deve essere abbastanza agnostico sulla tipologia di disco che si ritrova a dover gestire, bisogna dunque costruire algoritmi di scheduling ottimizzati per gli HDD che in qualche modo funzionino anche per le SSD, anche se per queste ultime potrebbero risultare poco utili.\\
+		In particolare, l'I/O Scheduler di Linux adotta il cosiddetto algoritmo \texttt{mq-deadline}, che consiste nella suddivisione delle richieste in due code separate:
+		\begin{itemize}
+			\item Una coda ordinata in base all'indirizzo logico LBA (in modo che se ci troviamo su un HDD verranno preferite prima richieste "vicine").
+			
+			\item Una coda ordinata in base al tempo di arrivo della richiesta e alla sua priorità. Questa priorità è la \textit{deadline} che figura nel nome dell'algoritmo, un parametro che viene assegnato ad ogni richiesta a seconda del tipo di operazione: alle letture viene assegnata una deadline di 500ms mentre alle scritture, più onerose e complesse, una di 5s.
+		\end{itemize}
+		Di base lo scheduler preleva le richieste dalla prima coda, in modo da minimizzare gli eventuali movimenti della testina. Tuttavia, se l'ultima richiesta nella coda deadline sta per scadere, lo scheduler va subito ad eseguirla.
+	\end{proposizione}
+	
+	\section{Il File System}
+	Mentre nelle sezioni precedenti ci si è concentrati sulla struttura fisica e il funzionamento interno delle componenti hardware che utilizziamo per la memorizzazione fisica dei dati, nelle seguenti sezioni andremo ad analizzare l'interfaccia delle chiamate di sistema (\textbf{System-call Interface}) e il \textbf{Virtual File System} per capire come il Sistema Operativo traduca i dati grezzi in entità utilizzabili dai programmi utente.
+	
+	\subsection{L'astrazione del File System}
+	Innanzitutto, bisogna capire \textit{perché} un file system risulta così fondamentale: si tratta di un "interprete" che permette ai programmi utente di comunicare con il disco fisico e di offrire l'astrazione tale da non dover identificare il file mediante l'LBA bensì con un nome più mnemonico. Questo per fare in modo che noi utenti vediamo un nome riconoscibile, quando invece il disco fisico ragiona solo con mappature indirizzi logici -> fisici.\\
+	Nel pratico, ogni file è una \textbf{sequenza di byte}, ognuno acceduto in base ad un \textbf{offset} (la distanza dal primo byte del file). Il disco fisico non mantiene tutto questo ragionamento: si limita a restituire i blocchi/settori in cui sono contenuti i byte indirizzati.\\
+	In particolare, ogni file può essere identificato in due modi:
+	\begin{itemize}
+		\item Dal sistema operativo, tramite un identificatore chiamato \textbf{inode number}, che sostanzialmente è un indice che punta ad una struttura dati chiamata \textbf{inode} che al suo interno contiene tutti i dati informativi del file: dimensione, permessi, indirizzi dei blocchi fisici su disco, ...
+		
+		\item Dagli utenti del sistema, che preferiscono dei nomi mnemonici per riferirsi ai file. Nasce così il concetto di \textbf{percorso di un file}, ovvero un nome mnemonico associato al file che però punta sempre all'inode. Un esempio di path è \texttt{/home/user/file.txt}.
+	\end{itemize}
+	Inoltre, oltre ai file, esistono anche le directories (cartelle), ovvero dei \textbf{contenitori di più file}: queste non sono altro che una lista di coppie (nome, inode number). Ogni directory, oltre a tutti i file interni, contiene anche un puntatore alla cartella stessa (\textbf{.}) e un puntatore al suo genitore (\textbf{..}). Da questa descrizione si può vedere come ogni cartella ha un padre e tanti figli, e così vale anche per tutte le cartelle (o file) sottostanti: risulta naturale l'organizzazione del file system in una struttura ad albero.
+	\begin{figure}[H]
+		\centering
+		\begin{tikzpicture}[
+			font=\small\sffamily,
+			thick,
+			treenode/.style={
+				draw=black,
+				thick,
+				rounded corners=3pt,
+				minimum width=2.0cm,
+				minimum height=0.75cm,
+				align=center
+			}
+			]
+			
+			% --- ALBERO DEI FILE ---
+			\node[treenode] (root) at (0, 0) {\textbf{/}\\ \scriptsize inode 2};
+			
+			% Livello 1
+			\node[treenode] (home) at (-3.0, -1.5) {\textbf{home}\\ \scriptsize inode 10};
+			\node[treenode] (tmp) at (3.0, -1.5) {\textbf{tmp}\\ \scriptsize inode 20};
+			
+			% Livello 2 (figli di home)
+			\node[treenode] (user) at (-5.0, -3.0) {\textbf{user}\\ \scriptsize inode 31};
+			\node[treenode] (bob) at (-1.0, -3.0) {\textbf{bob}\\ \scriptsize inode 32};
+			
+			% Livello 3 (figli di gabriele - nodi finali più distanziati)
+			\node[treenode] (notes) at (-8.0, -4.5) {\textbf{notes.txt}\\ \scriptsize inode 61};
+			\node[treenode] (todo) at (-5.0, -4.5) {\textbf{todo.txt}\\ \scriptsize inode 74};
+			\node[treenode] (photos) at (-2.0, -4.5) {\textbf{photos}\\ \scriptsize inode 88};
+			
+			% --- COLLEGAMENTI ---
+			\draw[thick] (root) -- (home);
+			\draw[thick] (root) -- (tmp);
+			
+			\draw[thick] (home) -- (user);
+			\draw[thick] (home) -- (bob);
+			
+			\draw[thick] (user) -- (notes);
+			\draw[thick] (user) -- (todo);
+			\draw[thick] (user) -- (photos);
+			
+		\end{tikzpicture}
+		\caption{Esempio della struttura ad albero del File System.}
+	\end{figure}
+	Quando viene fatta richiesta per l'apertura di un file conoscendone solo il path, il kernel risolve sempre allo stesso modo:
+	\begin{enumerate}
+		\item Parte dalla cartella root (/).
+		
+		\item Controlla tutti i suoi figli per trovare la prima cartella del path fornito (es: home)
+		
+		\item Così via per il resto della scansione: per ogni directory vengono scansionati tutti i suoi figli e ci si ferma solo quando si è raggiunti l'ultimo punto del path.
+	\end{enumerate}
+	Questo avviene però \textbf{solo se} non si conosce l'inode number del file bensì solo il percorso mnemonico. Inoltre, la ricerca fatta nell'esempio descritto sopra avviene solo se abbiamo fornito al kernel un percorso assoluto (ovvero un percorso che, indipendentemente da dove sia localizzato il file, parte dalla root): se avessimo fornito un percorso relativo (dunque partendo dalla directory corrente) il procedimento sarebbe stato analogo ma l'algoritmo sarebbe partito dalla \textbf{Current Working Directory (CWD)}.
+	
+	\subsection{Il ciclo di vita di un file}
+	Il modo standard che un programma ha per aprire un file è quello di effettuare una chiamata alla funzione \texttt{open()}. Questa prende in ingresso diversi parametri, tra cui la modalità di apertura del file (lettura, scrittura, append) e il path (sia esso relativo o assoluto). Alla chiamata di \texttt{open()}, il kernel agisce secondo un algoritmo ben preciso:
+	\begin{enumerate}
+		\item Prende il path del file ed esegue l'\textbf{algoritmo visto in precedenza per scovare l'inode corrispondente} al file richiesto.
+		
+		\item Verifica che il processo chiamante abbia i permessi necessari per effettuare l'operazione specificata dai flag.
+		
+		\item Una volta trovato il file e verificati i permessi, il kernel crea una struttura chiamata \textbf{open file entry} e restituisce al processo chiamante un intero non negativo detto \textbf{File Descriptor}
+	\end{enumerate}
+	Il valore del file descriptor serve per indicizzare la \textbf{file descriptor table}, ovvero un array privato per ogni processo che contiene una serie di puntatori. Ciascuno di questi puntatori punta ad una specifica riga di una struttura dati chiamata \textbf{Open File Table}, che contiene tutte le \textbf{open file entry} create dal kernel al momento dell'open. Quest'ultima struttura è invece globale, e contiene i riferimenti a tutti i file aperti da ogni processo: ogni entry, tra gli altri dati, contiene ovviamente anche l'inode del file puntato e l'offset corrente, cioè la posizione in byte da cui partirà la successiva operazione di lettura/scrittura.
+	
+	\begin{osservazione}{L'esecuzione di più \texttt{open()}}{}
+		Questa struttura a 3 livelli ci permette di gestire anche l'apertura dello stesso file più di una volta. Ad ogni chiamata di \texttt{open()} il kernel restituirà due file descriptor \textit{numericamente diversi} (in quanto ricordiamo che questi sono contenuti all'interno della File Descriptor Table, privata per ogni processo). Viene però generata anche una nuova \textit{open file entry} per ogni chiamata ad open, ognuna con i propri flag, il proprio inode (che però sarà lo stesso, avendo aperto lo stesso file) e, cosa più importante, lo stesso \textbf{offset}. La diversità degli offset ci permette di operare con lo stesso file in due processi diversi ad un'"altezza" diversa del file.
+	\end{osservazione}
+	
+	Infine, il ciclo di vita di un file si conclude con la chiamata alla funzione \texttt{close()}, che si occupa di eliminare dalla File Descriptor Table del processo il riferimento al File Descriptor del file appena chiuso.
+	\begin{osservazione}{L'efficienza della gestione del file system}{}
+		Tra i vari flag contenuti all'interno della open file entry c'è anche un contatore di riferimenti (\textit{reference counter}) che si occupa di tenere traccia di \textit{quanti processi hanno aperto e stanno utilizzando quel file}. La magia di questa gestione a 3 livelli avviene stavolta quando si effettua l'operazione di chiusura del file: oltre ad essere eliminata la riga dalla file descriptor table, viene anche decrementato di uno questo reference counter. Infatti, il file verrà anche \textbf{globalmente eliminato} dalla Open File Table quando questo contatore di riferimenti arriverà a 0.
+	\end{osservazione}
+	
+	\subsection{Operazioni standard su file}
+	Parliamo adesso delle due operazioni fondamentali che tutti i processi possono eseguire su dei file: lettura (\texttt{read()}) e scrittura (\texttt{write()}).
+	
+	\subsubsection*{Lettura}
+	L'operazione di lettura di un file viene effettuata mediante la chiamata alla funzione \texttt{read(int fd, void* buf, int count)}. Questa ci permette, specificando un file mediante il suo \texttt{fd} (file descriptor), di leggere un totale di \texttt{count} byte e di inserire il contenuto di quei byte all'interno dell'indirizzo di memoria puntato da \texttt{buf}.
+	
+	\subsubsection*{Scrittura}
+	Simmetricamente, l'operazione di scrittura di un dato numero di byte su un file viene effettuata con la funzione \texttt{write(int fd, const void* buf, int count)}. Analogamente alla funzione di lettura questa ci permette, specificato l'identificativo del file \texttt{fd}, di copiare un numero di \texttt{count} byte del buffer \texttt{buf} all'interno del file.
+	
+	\begin{osservazione}{Utilità del file descriptor}{}
+		Come abbiamo osservato precedentemente, avere un file descriptor ci permette di far riferimento alla File Descriptor Table del file, struttura che ci permette di ottenere tutti i dati utili riguardati il file. In particolare, nell'ottica delle letture e delle scritture, ci interessa il parametro \texttt{offset}, che prima abbiamo detto essere l'indice dell'ultimo byte processato.\\
+		Difatti, sia nelle operazioni di lettura che scrittura verrà fatto in modo che all'offset interno memorizzato nella Open File Table venga aggiunto il numero di byte leggi/scritti (il \texttt{count}).\\
+		Ovviamente, in caso tale somma risulti superiore alla dimensione del file, questo valore diventerà uguale a quest'ultima. E' proprio per questo che entrambe le funzioni viste ora restituiscono come valore il \textbf{numero effettivo di byte operati}, che ovviamente sarà un \textbf{interno minore o uguale del count fornito}.
+	\end{osservazione}
+	
+	Per ottimizzare queste operazioni viene utilizzato il concetto di \textbf{Page Cache}. Banalmente, si tratta della stessa logica utilizzata per la paginazione della memoria: la memoria fisica è già suddivisa in frame da 4KB l'uno, e alcuni di questi frame sono riservati ai byte contenuti all'interno dei file attualmente aperti dai processi. Il kernel mantiene dunque una \textit{tabella di mappatura} che associa ad ogni pagina logica del file il corrispettivo frame fisico in memoria centrale. La differenza tra le operazioni di lettura e scrittura è anche molto semplice:
+	\begin{itemize}
+		\item Durante una scrittura, i byte da scrivere nel file vengono copiati all'interno di una o più pagine di memoria centrale, che vengono poi marcate come \textbf{dirty}, ovvero \textbf{non sincronizzare con la memoria di massa}. La successiva "conferma" della scrittura verrà effettuata solo dopo, circa entro 30 secondi. Questa gestione, per quanto efficiente, introduce delle criticità: se dovesse verificarsi un power-loss o qualsiasi altra situazione che blocchi il kernel \textit{prima} che sia stata effettuata l'operazione di scrittura effettiva su disco, i nostri dati andrebbero persi. Per ovviare a questo problema, si può operare in due modi: chiamare, immediatamente dopo una scrittura, la funzione \texttt{fsync(int fd)}, che obbliga il sistema operativo a sincronizzare immediatamente i dati in memoria di massa; aprire il file con flag \texttt{O\_SYNC}, che farà in modo di sincronizzare immediatamente i cambiamenti alla fine di ogni write.
+		
+		\item Il processo di lettura è invece meno problematico, le uniche discussioni possono essere fatte riguardo all'efficienza di quest'ultima. Infatti, se i byte da leggere sono contenuti in una pagina di memoria già aperta si verifica un \textbf{cache hit} e l'operazione viene completata nel giro di pochi millisecondi; se invece dovesse verificarsi un \textbf{cache miss}, il kernel dovrà andare a recuperare la pagina in memoria fisica e copiarla poi in memoria centrale, rallentando l'operazione.
+	\end{itemize}
+	
+	\begin{osservazione}{Accesso non sequenziale ai dati}{}
+		Finora abbiamo visto la lettura e la scrittura di un file come operazioni sequenziali, che muovono \texttt{count} byte a partire dall'\texttt{offset} memorizzato nella Open File Table. Un programma può anche \textbf{decidere di saltare in qualsiasi punto del file} grazie alla funzione \texttt{lseek()}, che si limita semplicemente di aggiornare il valore dell'offset in relazione all'offset iniziale, che corrisponde a 0 (\texttt{SEEK\_START}), quello corrente (\texttt{SEEK\_CURR}), o quello finale, che corrisponde alla dimensione del file (\texttt{SEEK\_END}).
+	\end{osservazione}
+	
+	\subsection{Condivisione di file tra processi}
+	Avendo compreso l'architettura a tre livelli che sottosta alla struttura dei file e del file system, possiamo finalmente capire come più processi sono in grado di \textbf{condividere la singola istanza di un file}: basta copiare il file descriptor. Nulla di più semplice: è proprio ciò che accade quando, ad esempio, creiamo un processo figlio con \texttt{fork()}. Abbiamo già visto come due processi che aprono lo stesso file ottengano file descriptor diversi, in quanto quel valore è relativo alla \textbf{singola sessione di un singolo processo}, e dunque non avrebbe senso restituire un singolo valore. Quando però creiamo un processo figlio con \texttt{fork()}, stiamo di fatto duplicando il processo padre, e dunque copiando solo il valore \texttt{fd} i due processi punteranno alla stessa File Descriptor Table e Open File Table, senza duplicazione di memoria. Dunque due processi che fanno parte dello stesso "albero genealogico" hanno sempre l'offset sincronizzato, in quanto puntano alla stessa struttura.
+	\smallbreak
+	
+	Un altro modo per ottenere questo risultato di condivisione sarebbe mediante le funzioni \texttt{dup()} e \texttt{dup2()}, che sostanzialmente si occupano di creare un secondo file descriptor che però punta ad una open file entry già esistente.\\
+	La differenza tra le due funzioni è sottile ma essenziale:
+	\begin{itemize}
+		\item \texttt{dup(int oldfd)} si limita a creare un nuovo file descriptor con un numero arbitrario, il primo disponibile fornito dal kernel (come viene fatto al solito alla creazione di un \texttt{fd}).
+		
+		\item \texttt{dup2(int oldfd, int newfd)} è invece più chirurgico, in quanto ci permette di scegliere \textbf{il numero del file descriptor stesso}. Questa funzione prende il puntatore nello slot \texttt{oldfd} e ne copia tutto il contenuto nello slot \texttt{newfd}: quest'operazione viene garantita come atomica dal sistema operativo, e inoltre in caso \texttt{newfd} fosse occupato viene liberato.
+	\end{itemize}
+	
+	\subsection{Metadati e link di un file}
+	Finora abbiamo parlato del contenuto grezzo dei file, di come vengono effettuate le operazioni di lettura e scrittura e di come avviene lo spostamento fisico dei byte e dell'offset. In questo piccolo paragrafo vedremo come il sistema operativo gestisce i nomi, i collegamenti e in generale tutte le informazioni riguardanti un file.
+	\smallbreak
+	
+	Innanzitutto, la funzione \texttt{stat()} ci restituisce tutte le informazioni essenziali su un file, passato come percorso: la sua dimensione (\texttt{st\_size}), il numero di blocchi fisici effettivamente allocati (\texttt{st\_blocks}), i bit di permesso (\texttt{st\_mode}), tante altre informazioni ma soprattutto il contatore dei collegamenti, che indica esattamente quanti file all'interno delle varie directory puntano a quello specifico inode (\texttt{st\_nlink}).\\
+	E' infatti possibile, mediante il comando \texttt{ln}, creare un \textbf{link tra un file e un altro, in modo che il primo in qualche modo "punti" al secondo}. E' importante capire però che la creazione di questo collegamento \textbf{non crea una dipendenza} tra i due file, bensì solo un modo alternativo per raggiungere il secondo, anziché scorrere l'intero albero delle directory: quest'operazione si dice \textbf{creazione di hard-link}. Da qui infatti si crea un nuovo vincolo per la cancellazione di un inode: non si controlla più solo il \texttt{reference count}, bensì anche il numero di collegamenti a quel file. Infatti viene anche introdotta l'operazione di \texttt{unlink}.
+	\smallbreak
+	
+	Un'alternativa agli hard-link sono i \textbf{symlink}, ovvero dei veri e propri file, con i propri indipendenti inode il cui contenuto è il percorso di un altro file. In questo modo, durante l'esplorazione del file system, se si incontra un symlink si viene automaticamente reindirizzati sul percorso contenuto al suo interno. Il vantaggio dei symlink è che, oltre alla loro semplicità, permettono anche di avere dei linker che puntano ad intere cartelle, cosa che con gli hard-link non sarebbe stata possibile in quanto avrebbe potuto creare dei cicli nella struttura ad albero.
+	
+	\subsection{L'implementazione del Virtual File System (VFS)}
+	Finora abbiamo visto solo la parte "logica" di tutto ciò che riguarda il file system: le operazioni di lettura/scrittura su file, l'implementazione delle directory e la struttura ad albero del file system, ...\\
+	Tuttavia sappiamo come il disco fisico sia composto solo da blocchi numerati contenenti una certa quantità di byte. Basta. Il \textbf{Virtual File System (VFS)} si occupa proprio di fare da ponte tra l'astrazione vista finora e la cruda realtà dell'hardware.\\
+	In questa prima parte di analisi vedremo \textbf{quali informazioni vengono scritte effettivamente sul disco} e precisamente dove.
+	
+	\subsubsection*{L'organizzazione del disco}
+	Per funzionare, un file system deve memorizzare quattro tipi di informazioni riguardanti ogni file, a ognuna delle quali viene riservata una \textbf{regione} di memoria dedicata:
+	\begin{itemize}
+		\item \textbf{I contenuti dei file}, ovvero gli effettivi byte scritti all'interno di essi (\textbf{data region}).
+		
+		\item \textbf{Metadati relativi ad ogni singolo file}, come la dimensione, il blocco di appartenenza, l'inode, ecc... (\textbf{inode table}).
+		
+		\item \textbf{Quali inode e quali blocchi sono in uso} (\textbf{inode bitmap} e \textbf{data bitmap}).
+		
+		\item Parametri globali del file system, come ad esempio la \textbf{grandezza dei blocchi} oppure \textbf{l'indirizzo di inizio di ognuna di queste regioni} (\textbf{superblock}).
+	\end{itemize}
+	\begin{osservazione}{Le directory nella memoria fisica}{}
+		Siccome la memoria fisica non può replicare la struttura ad albero caratteristica del file system, le cartelle vengono viste come dei semplici file con un contenuto speciale, ovverosia tutte le corrispondenze inode -> nome. Dato che queste informazioni sono, di fatto, i dati di una cartella, sono contenuti all'interno della regione dei dati come per qualsiasi altro file.
+	\end{osservazione}
+	Come ci si può immaginare, la regione dei dati sarà a lungo andare quella più ampia, ed è dunque questo il motivo per cui tutte le altre regioni si trovano all'inizio del disco (i blocchi di numero minore).\\
+	Vediamo adesso più nel dettaglio come viene gestita la memorizzazione e l'attribuzione degli inode ai "file", analizzando la struttura della Inode Table e della Inode/Data bitmap.
+	\begin{description}
+		\item [Inode Table:] come abbiamo visto parlando delle regioni, si tratta della sezione contenente tutti i vari numeri di inode assegnabili ai file. Fisicamente, questa tabella è un array contiguo di n slot, numero che viene deciso a priori dal programma \texttt{mkfs}, che si occupa di formattare una partizione di memoria (e dunque di costruirci sopra un file system pulito). Si presenta però un limite strutturale: se un utente alloca n piccoli file, il numero di inode sarà terminato e dunque non potranno più esserne allocati altri, anche se magari si hanno ancora interi blocchi di memoria liberi.
+		
+		\item[Bitmap:] tale problematica si risolve con le cosiddette bitmap, che ci permettono di sapere esattamente quali risorse del disco sono libere e quali occupate, semplicemente associandogli un bit (1 = occupato, 0 = libero). Siccome bisogna effettuare controlli sia sugli inode che sui blocchi, vengono messe a disposizione due bitmap table distinte:
+		\begin{itemize}
+			\item \textbf{Inode Bitmap}, che tiene traccia esclusivamente degli slot della Inode Table. Con n inode numbers, ci saranno n bit associati a tali numeri.
+			
+			\item \textbf{Data Bitmap}, tiene traccia dello stato dei blocchi di memoria dei dati. In questo caso non si può stabilire una corrispondenza diretta tra indice del blocco e indice nella data bitmap in quanto, come abbiamo detto prima, la regione dei dati inizia \textit{dopo} rispetto alle regioni dei metadati. L'indirizzo del blocco associato alla data bitmap i sarà dunque i + m, dove m rappresenta il numero di blocchi occupati dai metadati.
+		\end{itemize}
+	\end{description}
+	
+	Abbiamo infine anche il \textbf{Superblock}, contenente tutti i parametri fondamentali che descrivono la natura del file system: dimensione dei blocchi, spazio libero totale, posizioni di partenza della Inode Table e della Data Region, ... E' il blocco fondamentale per la struttura del file system, ed è infatti anche il primo che viene letto dal kernel durante le operazioni di \texttt{mount}.\\
+	Tuttavia, tutto questo layout piatto che abbiamo descritto finora funziona a livello logico ma non è molto efficiente nel pratico: se avessimo un HDD come dispositivo di memorizzazione, la sua testina dovrebbe prelevare l'inode number su cui operare (inizio del disco) e poi dovrebbe spostarsi sulla regione dei dati (fine del disco). Come ben sappiamo, tali operazioni meccaniche sono il tallone d'Achille degli HDD, e dunque i veri file system (come \texttt{ext2, ext3, ext4}) suddividono il disco in \textbf{gruppi}, ognuno che si comporta come una replica in miniatura del disco grande: stesso superblock, le proprie bitmap, la propria Inode Table e un segmento esclusivo di data region. In tal modo la testina meccanica del disco dovrà spostarsi significativamente meno rispetto ad una ricerca dall'inizio alla fine.
+	
+	\subsubsection*{Gli inode}
+	Bisogna ora rispondere ad una domanda fondamentale: dato un singolo numero, l'inode, come fa il kernel a trovare ogni singolo byte di un file? Come sappiamo, ogni inode punta ad una struttura contenente tutti i metadati utili di un file. Tra le tante cose, ci interessa una struttura in particolare: un \textbf{array di puntatori ai blocchi del disco occupati}. Se avessi già l'inode, sarebbe facile risalire ai blocchi di memoria occupati da quel file. Se invece stessimo scorrendo l'albero delle directory cercando un file in base alle coppie inode -> nome, servirebbero delle formule matematiche molto semplici per risalire precisamente al blocco e all'offset corretto:
+	\begin{center}
+		blocco = inizio inode table + (inode / inode per blocco)\\
+		offset = (inode \% inode per blocco) + dimensione inode
+	\end{center}
+	A questo punto, in qualsiasi situazione ci troviamo, abbiamo a disposizione l'inode e i blocchi ad esso associati: non resta che leggerli.\\
+	Come abbiamo detto, ad ogni inode corrisponde una entry nella Inode Table all'interno della quale sono memorizzati tutti i metadati relativi al file associato a quell'inode. Tra questi metadati vi è anche l'array dei puntatori ai blocchi. Tuttavia, tipicamente una inode entry ha 128/256B, dunque se volessimo memorizzare un puntatore diretto per ogni blocco utilizzato saremmo limitatissimi in merito di spazio di memoria per file. Si è dunque scelto di suddividere la tabella dei puntatori in due tipi:
+	\begin{description}
+		\item [Puntatori diretti (Direct):] come suggerisce il nome, sono dei valori che puntano direttamente al blocco di memoria contenente i dati. Nella realizzazione fisica, sono tipicamente i primi 12 elementi dell'Array dei puntatori, in quanto sono riservati a file di dimensione molto piccola.
+		
+		\item[Puntatore singolo indiretto (Single indirect):] l'elemento successivo dell'Array non punta più direttamente ad un blocco, bensì ad un'altra struttura contenente tanti altri puntatori, che permetteranno di raggiungere tantissimi altri blocchi.
+	\end{description}
+	La ragione dietro a questa suddivisione sta sempre nella piccola dimensione di una inode entry, che non può memorizzare più di una certa quantità di dati. Si è dunque presa la scelta geniale di far puntare il resto dello spazio rimanente ad una struttura ausiliaria, creando l'illusione di poter raggiungere più indirizzi di quanto spazio si abbia. Ovviamente tutto ciò ha il costo di un'ulteriore lettura, e nei file system più complessi si implementano anche puntatori doppi e tripli (che dunque si appoggiano a loro volta ad altre strutture ausiliarie), che permettono di raggiungere anche dimensioni di GB per file, al costo di una lettura ulteriore.
+	\smallbreak
+	
+	L'unica (grande) problematica di questa soluzione è che ci permette sì di memorizzare file di grandi dimensioni, al costo però di un numero enorme di locazioni di memoria utilizzate (e, di fatto, sprecate, in quanto vengono utilizzate solo per memorizzare puntatori). I file system moderni risolvono tale problema mediante gli \textbf{extent}: sfruttano il fatto che i VFS moderni cercano sempre di salvare i file in sequenze di blocchi fisici contigui (una "corsa" o run ininterrotta sul disco). Un extent è infatti un \textbf{piccolo descrittore compatto che riassume un intero gruppo di blocchi adiacenti registrando soltanto tre numeri}: il primo blocco logico del file da cui parte, il primo blocco fisico corrispondente sul disco, e la lunghezza della sequenza (cioè quanti blocchi consecutivi appartengono a quel segmento). In tal modo, per raggiungere un blocco non sarà più necessario fare salti di puntatore in puntatore, bensì sarà sufficiente fare un calcolo matematico basato su start e offset.
+	
+	\subsubsection*{Le cartelle nel disco fisico}
+	Come abbiamo già accennato, il disco fisico non ha alcuna idea dell'esistenza delle cartelle come struttura logica contenente file, bensì le memorizza come dei semplici file aventi il proprio inode che punta al proprio blocco di metadati e ai propri blocchi di memoria. Precedentemente, per semplificazione, avevamo detto che tale blocco nella Data Region conteneva le coppie inode number -> nome file, ma la realtà è più complessa, in quanto per ogni riga del file (che per comodità chiamiamo \textit{record}) abbiamo associati molti più dati che descrivono più nel dettaglio i file contenuti:
+	\begin{itemize}
+		\item \texttt{inode}: rappresenta l'inode del singolo file contenuto nella cartella.
+		
+		\item \texttt{rec\_len}: rappresenta la lunghezza totale in byte del record corrente.
+		
+		\item \texttt{name\_len}: è la lunghezza effettiva del nome del file, espresso come un numero intero.
+		
+		\item \texttt{file\_type}: un intero che convenzionalmente assume valore 1 se il file è un file oppure valore 2 se è una directory.
+		
+		\item \textbf{name}: una stringa di lunghezza variabile che, come suggerisce il nome del campo, contiene il nome del file.
+	\end{itemize}
+	\begin{osservazione}{Directory corrente e padre}{}
+		All'interno di questa struttura di record sono presenti anche i record relativi alla cartella corrente (.) e alla cartella padre (..), che saranno sempre utili per risalire l'albero delle directory in quanto memorizzati assieme ai propri inode number.
+	\end{osservazione}
+	Un campo fondamentale tra questi è \texttt{rec\_len} che, indicando la lunghezza del record corrente, ci permette di saltare al prossimo record semplicemente sommando all'indirizzo di inizio della riga corrente la sua \texttt{rec\_len}, che ci porterà esattamente all'indirizzo iniziale della riga successiva. Per ragioni analoghe, tale campo risulta fondamentale nelle operazioni di \texttt{unlink} o cancellazione: anziché ricompattare la memoria shiftando i record esistenti a sinistra nello spazio liberato, si procede semplicemente ad \textbf{aumentare il valore della lunghezza del record precedente con il \texttt{rec\_len} del record appena eliminato}. In tal modo, il file system percepirà come "occupato" quello spazio, e l'operazione di salto non verrà fatta a vuoto. Successivamente tale spazio libero verrà utilizzato nell'operazione di \texttt{create}.
+	\begin{osservazione}{Scansione di directory}{}
+		Avendo compreso a modo la struttura di una directory, ci rendiamo conto di come si possano cercare i file al suo interno, magari per la ricerca di un percorso: se stiamo lavorando con una directory piccola, con pochi elementi, vale la pena effettuare una scansione lineare del suo contenuto, in quanto questa richiederà relativamente poco tempo; se invece la directory risulta essere "pesante", e dunque contenere molti file, si usano strutture dati più complesse come gli hash tree, che memorizzano gli inode number in un albero, il che permette la ricerca dei file in tempo logaritmico.
+	\end{osservazione}
+	
+	\begin{proposizione}{Le bitmap}{}
+		Come abbiamo visto precedentemente, per tenere traccia degli inode numbers liberi (che devono essere attribuiti ad ogni file alla sua creazione) e dei blocchi di memoria liberi (all'interno dei quali dovremo mettere i contenuti dei file) è necessaria la creazione di strutture dette "bitmaps", associate ad ogni tipologia di informazione, che garantiscono una ricerca rapida.\\
+		Nel pratico, una bitmap è un semplice Array lineare di byte, dove l'informazione riguardante l'oggetto $i$-esimo si localizza matematicamente al byte di indice $i // 8$ (dato che 8 è la dimensione di un byte in bit) e l'offset dell'informazione in quel byte è dato dal resto della divisione ($i \% 8$).
+		\smallbreak
+		
+		Intuitivamente, dunque, quando il file system deve allocare un nuovo inode/blocco si limita a scannerizzare la corrispondente bitmap prendendo il primo valore impostato a 0, restituendo poi l'indice di tale valore. Per deallocare quella risorsa avviene il processo inverso: dato l'indice, si imposta a 0 la dovuta risorsa. Unica postilla da ricordare è che i primi 3 inode sono sempre occupati: 0 e 1 dal kernel, mentre 2 rappresenta la cartella \texttt{root}.
+	\end{proposizione}
+	
+	\subsubsection*{Ottimizzazione delle operazioni del file system}
+	Ora che abbiamo capito \textit{dove} sono posizionati i file su disco, dobbiamo analizzare \textit{come} questi file vengono acceduti e quale è il costo prestazionale delle singole operazioni di sistema (\texttt{open, read, write, create}). Tale analisi viene fatta mediante la misurazione del \textit{numero di blocchi trasferiti} durante una singola operazione: minimizzando tale numero, otterremo anche delle prestazioni migliori, in quanto ricordiamo che per la struttura fisica dei supporti di memoria la lettura da questi richiede un certo tempo.\\
+	Poniamo dunque alcune regole fondamentali riguardanti queste operazioni:
+	\begin{enumerate}
+		\item L'unica più piccola di operazione è il \textbf{singolo blocco}.
+		
+		\item Qualsiasi ricerca di percorso di file \textbf{parte dalla radice}.
+		
+		\item All'interno della singola chiamata di sistema, \textbf{ogni blocco viene letto una sola volta}, in quanto se si dovessero richiedere due dati appartenenti allo stesso blocco questo sarà già stato messo nella DRAM della memoria fisica.
+		
+		\item I blocchi che subiscono multiple scritture durante una singola chiamata vedono i \textbf{cambiamenti permanenti solo dopo la fine di ogni operazione}.
+		
+		\item All'apertura di un file con \texttt{open()} abbiamo ottenuto il suo inode come return della funzione. Di conseguenza, potremo accedere ai dati dell'inode in tempo costante, potendo evitare di scorrere di nuovo la struttura nelle chiamate di sistema successive. 
+	\end{enumerate}
+	
+	\paragraph{L'apertura di un file.} All'inizio di quest'operazione, viene effettuata la risoluzione del percorso (\texttt{path lookup}), con la quale si ottiene l'inode number del file, che ci permetterà di accedere a tutte le informazioni relative al file. In generale, tale operazione è di natura molto iterativa: per ogni cartella, dobbiamo caricare in memoria il blocco contenente la inode entry di tale cartella e successivamente il blocco di dati della cartella stessa. Il primo ci servirà per accedere a tutti i metadati della cartella, tra cui anche il blocco dati; il secondo ci servirà per trovare il nome della successiva cartella presente nel path, in modo da poter continuare la scansione. Il kernel procede così finché non si arriva al file di destinazione, che dovrà aprire (\textit{ma non leggere}) a sua volta. Se definiamo come $d$ il numero di directory nel percorso (inclusa la radice), il numero di blocchi letti risulta essere proprio $2d + 1$, in quanto per ogni directory vengono letti il blocco di metadati e il blocco dati, e quel +1 rappresenta il blocco contenente i metadati del file sul quale termina il percorso.
+	
+	\paragraph{La lettura di un file.} Quest'operazione risulta quasi immediata dopo aver fatto la open. Per la regola numero 5, abbiamo adesso in mano direttamente il blocco di metadati del file, e dunque non dovremo più leggere alcuno dei blocchi necessari nel percorso. A questo punto sarà necessario solo prendere l'indirizzo richiesto da leggere all'interno del file e controllare in che blocco si trova e a che offset (che si può fare con una semplice formula matematica, ma che non viene scritta in quanto è pressoché inutile).\\
+	Un'unica differenza si ha quando si vuole leggere un file molto grande in maniera sequenziale: per i primi byte non ci saranno problemi, in quanto questi sono contenuti nei blocchi che vengono puntati direttamente dai puntatori dell'inode; tuttavia, per byte contenuti più in profondità nel file, si dovrà accedere sempre a più livelli di profondità, e dunque il costo della \texttt{read()} diventa pari a $1 + L$, dove $L$ è il numero di livelli di profondità dei puntatori adottati dal sistema.
+	
+	\paragraph{Creazione e scrittura di un file.} Mentre per la lettura non era necessario modificare in alcun modo la struttura del file system e i dati memorizzati nel supporto fisico, con le operazioni di creazione e scrittura sarà necessario farlo. Per la creazione di un nuovo file è necessario seguire degli step fondamentali:
+	\begin{enumerate}
+		\item Dato il comando \texttt{create path/file.txt} è necessaria come prima cosa \textbf{effettuare il path lookup}, così come l'abbiamo visto parlando dell'apertura di un file. Quest'operazione è fondamentale in quanto ci permetterà, prima di creare il file, di posizionarci nella directory all'interno della quale abbiamo intenzione di crearlo.
+		
+		\item Successivamente, dobbiamo \textbf{scegliere un inode disponibile}. Abbiamo già visto come questa operazione sia facilmente risolvibile grazie alla \textit{Inode Bitmap}. Successivamente, localizza il blocco della Inode Table che ospiterà tale inode.
+		
+		\item A questo punto è necessario aggiornare le strutture logiche che abbiamo visto finora: inizializzare i nuovi dati relativi all'inode nella Inode Table, inserire il nuovo record di dati nel blocco della cartella padre e infine aggiornare il timestamp di modifica della directory.
+		
+		\item A questo punto, le modifiche descritte nei passi 2 e 3 dovranno essere committate su disco. Per la regola 4 descritta prima, siccome si devono effettuare 4 operazioni di scrittura, si prendono i 4 blocchi già caricati in RAM e si compie un'unica scrittura di tutti quei file in batch.
+	\end{enumerate}
+	Una volta che il file è stato creato, possiamo procedere con la scrittura del contenuto nel file.
+	\begin{enumerate}
+		\item Si sceglie il blocco relativo al file su cui scrivere. In caso questo non sia stato allocato, viene preso il primo blocco libero ottenuto grazie alla Data Bitmap. Ovviamente in caso si debbano scrivere molti byte è possibile che vengano scelti più blocchi di memoria.
+		
+		\item Vengono copiati i byte dal buffer utente in RAM; viene aggiornata la entry della Inode Table aggiungendo il puntatore al nuovo blocco e incrementando la dimensione del file. Infine, sempre per la proprietà 4, scarica su disco i blocchi modificati: la Data Bitmap, gli effettivi blocchi dati e il blocco della Inode Table.
+	\end{enumerate}
+	Come vediamo, una scrittura su un file non esistente costa molto più di una lettura, poiché trascina con sé anche l'aggiornamento dei metadati e (ovviamente) la scrittura dei byte effettivi su disco.
+	
+	\subsubsection*{Caching e Buffering}
+	Tutte le operazioni che abbiamo visto finora richiedono, tutto sommato, un costo abbastanza oneroso per delle operazioni così comuni all'interno della nostra vita quotidiana. Senza un minimo di ottimizzazione, le prestazioni del sistema potrebbero rapidamente calare. Infatti, i Sistemi Operativi moderni utilizzano la memoria RAM come "intermediario" per consentire un accesso ai dati più veloce.\\
+	Tale tecnica è detta \textbf{Caching}, e si basa sul concetto di adibire una sezione della memoria centrale alla memorizzazione di un numero limitato di blocchi che sono stati "pescati" dal disco. E' proprio questa la ragione per cui la dimensione dei blocchi nel disco è la stessa delle pagine, per permettere questa memorizzazione in memoria centrale. Infatti, quando il file system ha bisogno di un blocco, controlla in primis in memoria centrale, nella sezione riservata: se il blocco viene trovato si verifica un \textbf{cache hit}, e dunque la pagina viene collezionata nel giro di nanosecondi; altrimenti si verifica un \textbf{cache miss} e il blocco deve essere andato a cercare sul disco. Ci rendiamo conto come questa soluzione non sia un risparmio solo ed esclusivamente per i blocchi dei dati, ma anche per i blocchi contenenti metadati, inode e dati stessi: i blocchi relativi alla Inode Table ci permettono di accedere immediatamente ai dati relativi ad un inode; i blocchi di dati ci permettono di accedere, nel caso di una cartella, a tutti i file contenuti al suo interno; nel caso invece di un file, ci rendono molto più semplici letture sequenziali.\\
+	In realtà, assieme alla Page Cache lavorano altre due cache: la \textbf{Inode Cache}, che tiene traccia degli inode visitati recentemente, in modo che se richiediamo spesso l'accesso allo stesso file questo sarà quasi istantaneo; la \textbf{Dentry Cache (Directory Entry Cache)}, che contiene delle coppie (inode cartella, nome) -> inode figlio. Per tutte queste cache vale inoltre la stessa regola di espulsione: vengono rimosse le pagine utilizzate meno recentemente (stessa logica \textbf{LRU} vista per il paging della memoria centrale).
+	
+	\subsubsection*{Resistenza ai crash del sistema}
+	Purtroppo, nessuna soluzione è esente da difetti. Come abbiamo visto, per quanto possiamo rendere efficiente il numero di accessi in memoria, prima o poi dovremo comunque scrivere dei dati in memoria. In particolare, il \textbf{Write Buffering} (ovvero la tecnica di memorizzare i dati nella cache del disco e solo \textit{successivamente} committare in batch i cambiamenti) nasconde un'importante insidia: e se la corrente saltasse durante il write buffering? O anche prima? Otterremo una situazione di dati inconsistenti.
+	\begin{esempio}{Possibili situazioni di inconsistenza}{}
+		\begin{itemize}
+			\item Se la corrente saltasse dopo la modifica delle Inode Bitmap potremmo avere inode segnati ad 1 ma non puntati da nessuna cartella: questo è impossibile.
+			
+			\item L'inode esiste ed è inizializzato, ma la bitmap lo segna come inutilizzato, in quanto il processo si è interrotto prima della modifica di questa.
+			
+			\item Se solo il blocco della directory raggiunge il disco, è la situazione più catastrofica: compare il nome del file nella cartella che punta ad un inode mai scritto o marcato come libero, che dunque potrà contenere dati vecchi o non appartenenti a questo utente.
+		\end{itemize}
+	\end{esempio}
+	In file system storici come \texttt{ext2} l'unica difesa contro queste inconsistenze era la chiamata al comando \texttt{fsck} (\textbf{file system check}) che controllava l'integrità dei dati, individuando situazioni critiche come quelle descritte nell'esempio precedente. Tuttavia, tale soluzione è irrealistica su un disco moderno con capienza nell'ordine dei TB, in quanto una scansione completa richiederebbe un tempo nell'ordine dei minuti.\\
+	I file system moderni risolvono tale problema adottando una tecnica detta \textbf{Journaling}, che porta come idea di base la stessa delle transazioni nei database: invece di iniziare ad attuare subito le modifiche su disco, il kernel vi annota su un'area riservata (chiamata appunto \textbf{Journal}) \textit{quali notifiche vuole attuare}, rendendo l'intera modifica atomica. Il processo di scrittura su Journal si articola infatti nei seguenti passaggi:
+	\begin{enumerate}
+		\item Il kernel scrive nel Journal il flag \texttt{TxB} (che significa Transaction Begin) e successivamente la copia esatta di tutti i blocchi modificati.
+		
+		\item Solamente dopo che il disco ha confermato che sia il flag \texttt{TxB} sia le copie dei blocchi da scrivere sono stati salvati definitivamente nel Journal, il kernel scrive il flag di chiusura \texttt{TxE} (Transaction End). Questo è il momento in cui la transazione è stata \textit{committata}.
+		
+		\item Una volta delineata la transazione, il kernel procede con calma a copiare i blocchi modificati all'interno delle loro vere destinazioni su disco.
+		
+		\item Al compimento di tale operazione, il kernel marca la transazione come completata, affinché lo spazio occupato sul Journal possa essere sovrascritto da transazioni future.
+	\end{enumerate}
+	\begin{osservazione}{Perché il Journaling funziona}{}
+		Supponiamo di finire in due casistiche:
+		\begin{itemize}
+			\item Se la corrente si interrompe \textit{prima della scrittura del flag \texttt{TxB}} allora all'accensione il kernel, vedendo una transazione iniziata ma non terminata, procederà ad eliminare tutti i dati contenuti nel Journal. Siccome però fino a quel momento non era stata effettuata alcuna modifica su disco (per natura delle transazioni) e dunque quest'ultimo si trova in uno stato pulito.
+			
+			\item Se invece la corrente si interrompesse \textit{dopo il commit della transazione e durante il suo svolgimento}, le strutture dati reali sarebbero effettivamente a metà. Al riavvio del sistema il kernel troverà una transazione effettivamente completa e, non sapendo dove questa si fosse fermata, si limita a farla ripartire da capo.
+		\end{itemize}
+	\end{osservazione}
+	Tuttavia, come ogni soluzione ottimale, presenta dei costi importanti, ovvero quelli relativi ad una \textbf{doppia scrittura, prima nel Journal e poi negli effettivi blocchi dati}. I file system moderni (come \texttt{ext4}) adottano delle tecniche per evitare il raddoppio del costo di scrittura (ad esempio \textbf{data ordered} e \textbf{data writeback}).
 	
 \end{document}
