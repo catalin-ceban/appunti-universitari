@@ -4044,12 +4044,19 @@
 	Presentiamo di seguito tale algoritmo, per poi darne la spiegazione e la dimostrazione di correttezza.
 	\begin{lstlisting}[language=Python]
 		def calcoloChiusura(X, F):
-			Z = X
-			S = { A | (Y -> V)in F, A in V, Y in Z }
+			Z = set(X)
+			S = set()
+			for Y -> V in F:
+				if Y.issubset(Z):
+					for A in V:
+						S.add(A)
 			
 			while S not in Z:
-				Z = Z union S
-				S = { A | (Y -> V)in F, A in V, Y in Z }
+				Z = Z.union(S)
+				for Y -> V in F:
+					if Y.issubset(Z):
+						for A in V:
+							S.add(A)
 				
 			return Z
 	\end{lstlisting}
@@ -4665,19 +4672,21 @@
 	Tuttavia, per il lemma 2, abbiamo che il calcolo di G richiede a sua volta il calcolo della chiusura di F, operazione che, come abbiamo già detto, si esegue in tempo esponenziale. Presentiamo infatti ora un algoritmo che permette di calcolare la $X^+_G$ a partire da F.
 	\begin{lstlisting}[language=Python]
 		def chiusuraXsuGdaF(X, R, F, p):
-			Z = X
-			S = 0
-			k = len(p) // il numero di sottoschemi della decomposizione
+			Z = set(X)
+			S = set()
+			k = |p|
 			
 			for i in range(k):
-				chiusuraZ = calcoloChiusura((Z intersect p[i]), F)
-				S = S union (chiusuraZ intersect p[i])
+				attributi_presenti = Z.insersection(p[i])
+				chiusura_locale = calcolo_chiusura(attributi_presenti, F).intersection(p[i])
+				S = S.union(chiusura_locale)
 			
-			while S not subset Z:
-				Z = Z union S
+			while not S.issubset(Z):
+				Z = Z.union(S)
 				for i in range(k):
-					chiusuraZ = calcoloChiusura((Z intersect p[i]), F)
-					S = S union (chiusuraZ intersect p[i])
+					attributi_presenti = Z.insersection(p[i])
+					chiusura_locale = calcolo_chiusura(attributi_presenti, F).intersection(p[i])
+					S = S.union(chiusura_locale)
 			
 			return Z
 	\end{lstlisting}
@@ -4694,15 +4703,13 @@
 		\end{itemize}
 		La parte complicata dell'algoritmo sta nel capire l'istruzione che aggiorna il valore di S. Analizziamola dall'interno verso l'esterno:
 		\begin{enumerate}
-			\item Interseco Z con $R_i$, in modo da considerare in quel momento \textbf{solo gli attributi che l'insieme ha in comune con il sottoschema attualmente in esame}.
+			\item Inizializziamo il nostro insieme Z, che sarà l'insieme degli attributi che sappiamo determinare da X. L'insieme S sarà invece l'insieme che, man mano, ci aiuterà ad accumulare tutti gli attributi che riusciamo a determinare all'interno di un sotto-schema con gli attributi attualmente presenti in Z.
 			
-			\item Calcolo la chiusura di quell'insieme intersezione, in modo da vedere "\textit{quanti attributi posso prendere a partire dalla chiusura}".
+			\item Il primo ciclo si occupa di fare una "scansione locale": visita una dopo l'altra le tabelle della decomposizione. Per ognuna di queste prende gli attributi che abbiamo già dentro Z (in quanto non possiamo calcolare dipendenze su attributi che ancora non abbiamo) e calcola la loro chiusura sull'insieme F e filtra nuovamente il risultato tenendo \textit{solo} gli attributi che appartengono a quello specifico sottoschema (in quanto, di nuovo, ci interessa se con l'insieme di dipendenze F e con l'insieme di attributi corrente Z riusciamo ad "aggiungere" man mano attributi, espandendo così Z e riuscendo possibilmente a raggiungerli tutti).
 			
-			\item Intersechiamo tale chiusura con il sottoschema $R_i$, dato che ci interessa prendere \textit{solo} gli attributi raggiungibili \textit{all'interno} del sottoschema che stiamo considerando.
-			
-			\item Aggiungiamo tutti i nuovi attributi trovati all'interno dell'insieme S.
+			\item Inizia adesso il ciclo while, che continua finché ci sono attributi che non abbiamo ancora scoperto. Se ciò è vero, aggiungiamo tutti quei nuovi attributi al nostro insieme Z e riprendiamo l'esplorazione locale.
 		\end{enumerate}
-		Una volta trovati tutti gli attributi scoperti in modo immediato a partire da Z e i vari sottoschemi, dobbiamo aggiornare Z \textbf{solo se S non è contenuto al suo interno}, perché vorrebbe dire che abbiamo già trovato tutti gli attributi raggiungibili. Ecco il perché della condizione del ciclo while, ed ecco perché ogni volta ricalcoliamo S: dato che Z è coinvolto nel calcolo di S, aggiungendogli sempre attributi avremo la possibilità di "raggiungere" altri attributi dello schema.
+	Come vediamo, man mano stiamo aggiornando l'insieme degli attributi Z, e dunque saremo sempre in grado di raggiungere un maggior numero di attributi. Dal punto di vista di noi progettisti, tale algoritmo potrà dichiararsi concluso con successo quando avremo Z = R.
 	\end{algoritmo}
 	L'utilità di questi algoritmi sta nel fatto che ci permettono di calcolare \textit{quali dipendenze funzionali vengono conservate nella decomposizione}. Notiamo però una scorciatoia che può prevenire molti calcoli: è inutile controllare le dipendenze $X \ra Y \in F$ per cui $X, Y \in R_i$ dato che, per definizione di decomposizione, noi stiamo partendo da un'istanza legale R, per cui la dipendenza $X \ra Y \in F$ è soddisfatta, e dunque sarà soddisfatta anche in tutti i sottoschemi che contengono quei due sottoinsiemi di attributi.\\
 	Tuttavia, come abbiamo visto con l'algoritmo per il calcolo della chiusura di un insieme di attributi, non c'è la necessità di seguire macchinosamente tutte le istruzioni, anche perché spesso e volentieri sono duplicate o poco intuitive. I trucchi logici che si devono tenere a mente sono i seguenti:
@@ -4729,5 +4736,224 @@
 			\item \textbf{Fallimento:} Se dopo aver controllato tutti i sottoschemi $R_1, \dots, R_k$ nessuno di essi riesce più ad aggiungere alcun attributo nuovo allo zaino ($S \subseteq Z$) e nel nostro zaino $Z$ manca ancora almeno un attributo di $Y$ ($Y \not\subseteq Z$), l'algoritmo termina con esito negativo: la dipendenza $X \to Y$ è persa e la decomposizione \textbf{non preserva} $F$.
 		\end{itemize}
 	\end{enumerate}
+	
+	\subsection{Decomposizioni senza perdita}
+	La prima clausola da rispettare per una corretta decomposizione era la preservazione delle dipendenze funzionali. La seconda clausola, che discuteremo in questa sezione, si occupa di definire quelle decomposizioni che preservano anche le informazioni della relazione originale. L'unico modo per poter preservare le informazioni in relazioni differenti è mediante operazioni di congiunzione (\texttt{JOIN}) tra tali relazioni: in questa sezione daremo una definizione per le decomposizioni senza perdita di join.\\
+	Vediamo il seguente esempio per consolidare meglio il concetto.
+	\begin{esempio}{Esempio di decomposizione con perdita}{}
+		Immaginiamo di avere il seguente schema di relazione \texttt{R = (Docente, Sede, Corso)}, con il seguente insieme di dipendenze funzionali F = \{\texttt{Docente} $\ra$ \texttt{Sede}, \texttt{Corso} $\ra$ \texttt{Sede}\} e scegliamo come chiave la coppia (\texttt{Docente, Corso}). Possiamo vedere come tale relazione \textbf{non} sia in 3NF in quanto sono presenti solo le dipendenze parziali che coinvolgono la chiave (per l'appunto quelle descritte in F).\\
+		Decidiamo dunque di decomporre tale schema in due sottoschemi: \texttt{R1 = (Docente, Sede), R2 = (Corso, Sede)}. E' facilmente verificabile come i due sotto-schemi preservino l'insieme delle dipendenze funzionali originale, e dunque per quanto abbiamo visto finora si tratterebbe di una decomposizione corretta.
+		\newpage
+		Supponiamo adesso di avere un'istanza \textit{legale} della relazione R originale.
+		\begin{tabellaSemplice}{|c|c|c|}
+			Docente & Sede & Corso\\\hline
+			Rossi & Informatica & Basi di Dati\\\hline
+			Bianchi & Informatica & Reti di Calcolatori\\
+		\end{tabellaSemplice}
+		E di costruire le due sotto-relazioni che abbiamo descritto precedentemente. Queste uscirebbero come segue.
+		\begin{center}
+			\begin{minipage}[t]{0.48\textwidth}
+				\centering
+				\begin{tabellaSemplice}{|c|c|}{}
+					\textbf{Docente} & \textbf{Sede} \\\hline
+					Prof. Rossi & Informatica \\\hline
+					Prof. Bianchi & Informatica \\
+				\end{tabellaSemplice}
+			\end{minipage}
+			\hfill
+			\begin{minipage}[t]{0.48\textwidth}
+				\centering
+				\begin{tabellaSemplice}{|c|c|}{}
+					\textbf{Corso} & \textbf{Sede} \\\hline
+					Basi di Dati & Informatica \\\hline
+					Reti di Calcolatori & Informatica \\
+				\end{tabellaSemplice}
+			\end{minipage}
+		\end{center}
+		
+		Adesso, se provassimo a fare il \texttt{JOIN} tra queste due tabelle per ricostruire le informazioni originali otterremo qualcosa di molto spiacevole.
+		\begin{tabellaSemplice}{|c|c|c|c|}{}
+			\textbf{Docente} & \textbf{Sede} & \textbf{Corso} \\\hline
+			Prof. Rossi & Informatica & Basi di Dati\\\hline
+			Prof. Bianchi & Informatica & Reti di Calcolatori\\\hline
+			\textbf{Prof. Rossi} & \textbf{Informatica} & \textbf{Reti di Calcolatori}\\\hline
+			\textbf{Prof. Bianchi} & \textbf{Informatica} & \textbf{Basi di Dati}\\
+		\end{tabellaSemplice}
+		Come vediamo, nella risultante tabella non avremo solo le tuple dell'originale istanza legale, bensì anche delle tuple nuove ma \textit{non corrette}.
+	\end{esempio}
+	Le tuple "in eccesso" individuabili nell'esempio sono dette \textbf{tuple spurie}, e sono proprio un \textit{segnale di una decomposizione con perdita}. In generale, quando diciamo che la decomposizione "non preserva le informazioni" non stiamo necessariamente dicendo che con la \texttt{JOIN} otterremo meno tuple della relazione originale, bensì che otterremo anche tuple false e che dunque non sapremo più distinguere le tuple che rappresentano il vero (le prime due nel nostro esempio) da quelle che codificano un'informazione falsa (le ultime due).
+	
+	\begin{definizione}{Decomposizione senza perdita di join}{}
+		Una decomposizione $\rho = \{R_1, R_2, \dots, R_k\}$ di R ha \textbf{un join senza perdita} se per ogni istanza legale r di R si ha che il \texttt{JOIN} delle proiezioni di R sugli attributi delle decomposizioni è uguale all'istanza legale r stessa. Matematicamente parlando, $r = \pi_{R_1}(r) \bowtie \pi_{R_2}(r) \dots \bowtie \pi_{R_k}(r)$.
+	\end{definizione}
+	
+	Avendo dato una definizione, diamo adesso anche un algoritmo per verificare che una decomposizione abbia un join senza perdita-
+	\begin{lstlisting}[language=Python]
+		def verificaJoinSenzaPerdita(R, F, p):
+			n = |R|
+			m = |p|
+			r = matrice n x m
+			
+			tabella = []
+			for i in range(m):
+				riga = []
+				for j in range(n):
+					attributo = R[j]
+					if attributo in p[j]:
+						riga.append(a_j)
+					else:
+						riga.append(b_ij)
+				tabella.append(riga)
+				
+			while True:
+				tabella_modificata = False
+				
+				for X -> Y in F:
+					for t1 in tabella:
+						for t2 in tabella:
+							# Se sono uguali su X...
+							if t1[X] == t2[X]:
+								# Devono diventare uguali anche su Y
+								for attr in Y:
+									j = R.index(attr)
+									
+									if t1[j] != t2[j]:
+										tabella_modificata = True
+										
+										if t1[j] = a_j:
+											t2[j] = a_j
+										elif t2[j] = a_j:
+											t1[j] = a_j
+										else:
+											t2[j] = t1[j]
+											
+				if esiste_riga_tutte_A(tabella):
+					return True
+					
+				if not tabella_modificata:
+					return False
+	\end{lstlisting}
+	
+	\begin{algoritmo}{Verifica decomposizione senza perdita di join}{}
+		\begin{enumerate}
+			\item Come prima cosa, costruiamo una tabella fittizia \texttt{tabella} con tante righe quanti sono gli schemi della decomposizione \texttt{p} e tante colonne quanti sono gli attributi dello schema di partenza R. In sostanza, ogni riga rappresenta un sottoschema R$_i$, mentre ogni colonna rappresenta un attributo $A_j \in R$. Tale tabella non rispetterà le dipendenze funzionali in F, ed è proprio il fulcro del punto 3.
+			
+			\item Riempiamo la tabella mettendo il valore $a_j$ nelle celle in cui l'attributo $A_j$ appartiene al sottoschema $R_i$, dunque alla riga i-esima. Se tale attributo non appartiene al sotto-schema, mettiamo invece $b_ij$. Tali valori non solo fungono da flag (a livello procedurale) ma sono proprio attributi appartenenti al dominio dell'attributo $A_j$.
+			
+			\item A questo punto, vogliamo \textbf{forzare le dipendenze in F ad essere rispettate anche nei sotto-schemi}. Forzare le dipendenze vuol dire che, se troviamo due tuple che sono uguali sugli attributi del determinante X, allora li forziamo uguali anche per i valori del determinato Y. Se almeno una delle due tuple ha come valore di cella $a_j$, quello sarà il valore "originale e corretto" di ogni istanza legale della relazione di partenza. Ecco perché preferiamo impostare quello. Se invece nessuna delle due celle contiene una a, allora unifichiamo i valori delle b contenute per semplicità.
+			
+			\item Andando avanti così, arriveremo ad una su due possibili situazioni:
+			\begin{itemize}
+				\item Se abbiamo trovato \textbf{almeno una riga con soli valori a$_j$}, allora significa che modificare la tabella forzando il rispetto delle dipendenze funzionali è riuscito nell'intento di generare una riga (dunque un sotto-schema!!!) che contenesse tutti i valori dell'istanza legale r di partenza, e dunque in grado di creare un join senza perdita.
+				
+				\item Se invece, dopo eventuali modifiche, non fossimo giunti alla conclusione del punto precedente, avremmo invece trovato un controesempio, ovvero una riga in cui \textbf{è presente almeno un valore b$_ij$}, ovvero un valore \textbf{non presente nell'istanza legale di partenza}, che dunque comprometterebbe un eventuale join.
+			\end{itemize}
+		\end{enumerate}
+	\end{algoritmo}
+	Si tratta di un algoritmo molto lungo e complesso, però abbastanza intuitivo una volta che si entra dentro il meccanismo.
+	
+	\subsection{Copertura minimale di un insieme di dip. funzionali}
+	Abbiamo finalmente visto quali sono le due caratteristiche che rendono corretta una decomposizione, e abbiamo anche scoperto come verificare che una decomposizione rispetti tali proprietà. Prima di introdurre l'algoritmo di decomposizione definitivo dobbiamo però fare una precisazione, che ci porterà all'introduzione del concetto teorico di cui parla la sezione. L'algoritmo che vedremo a breve ci permetterà, dato uno schema R e un insieme di dipendenze F, di ottenere una decomposizione valida di R, che conservi le dipendenze di partenza e che non abbia perdite di join. Tuttavia tale algoritmo \textbf{non restituisce l'unica decomposizione possibile}, anche perché spesso non ne esiste solo una. L'output ricevuto può essere determinato dall'insieme di dipendenze funzionali che si usa come riferimento, e si otterrebbe comunque un risultato corretto. Il punto di questa sezione è proprio quello di definire il concetto di \textbf{equivalenza di insiemi di dipendenze funzionali}, in modo da permetterci di trovare un insieme di dipendenze il più piccolo possibile ma che mantenga tutte le dipendenze di partenza (dunque rappresenti \textbf{nel complesso le stesse informazioni}, ma con una cardinalità minore). Diamo una definizione adeguata per tale concetto:
+	\begin{definizione}{Copertura minimale di un insieme di dipendenze funzionali}{}
+		Sia F un insieme di dipendenze funzionali. Una \textbf{copertura minimale di F} è un insieme G di dipendenze funzionali equivalenti ad F tale che:
+		\begin{itemize}
+			\item In ogni dipendenza funzionale in G la parte destra è un \textbf{singleton}, ovvero è costituita da un solo attributo.
+			
+			\item Per nessuna dipendenza $ X \ra A \in G$ esiste $X' \subset X$ tale che sostituendo $X \ra A$ con $X' \ra A$ l'insieme G resta equivalente ad F. Nel pratico questo vuol dire che la parte sinistra di ogni dipendenza in G è il più piccola possibile e non è ridondante.\\
+			Ad esempio, se abbiamo la dipendenza $(AB \ra C) \in F$ e magari in $FG$ ci risultano le dipendenze $A \ra D, D \ra C$, la dipendenza $A \ra C$ è presente per transitività e dunque non è necessario mantenere come determinanti sia A che B ma basta solo A.
+			
+			\item Per nessuna dipendenza $(X \ra A) \in G$ vale che G è equivalente a sé stesso tolta la dipendenza $X \ra A$. Ciò vuol dire che ogni dipendenza deve essere \textbf{essenziale} e \textbf{non ridondante}.
+		\end{itemize}
+	\end{definizione}
+	Dunque, data questa definizione, ci rendiamo conto che l'algoritmo per l'ottenimento della copertura minimale di F si può articolare grossomodo nei seguenti 3 passaggi:
+	\begin{enumerate}
+		\item Eliminare tutte le dipendenze che \textbf{non} hanno un singleton a destra, ovvero applicando la regola della decomposizione ottenuta dagli assiomi di Armstrong (ad esempio $A \ra BC$ diventa $A \ra B, A \ra C$).
+		
+		\item Eliminare il più possibile le dipendenze con più di un attributo come parte sinistra. Questo si può fare togliendo ad ogni dipendenza del genere man mano un attributo e controllando se la chiusura di F rimane uguale o cambia se tolto tale attributo dalla dipendenza (ad esempio, vediamo cosa succede se da $AB \ra C$ proviamo a togliere B: se la chiusura di F rimane uguale, allora ci teniamo solo la dipendenza $A \ra C$; se invece cambia, significa che B era essenziale, e dunque la manteniamo così com'è).
+		
+		\item Discorso analogo per una generica dipendenza del tipo $X \ra A$: proviamo ad eliminarla dall'insieme F e, se la sua chiusura rimane uguale, significa che non era essenziale.
+	\end{enumerate}
+	Il primo passo è abbastanza veloce, mentre gli altri, se volessimo seguire il formalismo, ci porterebbero a calcolare un numero altissimo di chiusure di F. Tuttavia ci sono alcune scorciatoie pratiche che possiamo considerare:
+	\begin{itemize}
+		\item Per il passo 2, verificare se una dipendenza $X' \ra A$ può sostituire una dipendenza $X \ra A$ (con $X' \subset X$) è in realtà molto semplice: si definisce $X' = X - \{A_i\}$ e si calcola la chiusura di X' rispetto ad F. Se nella chiusura appare l'attributo A, allora $A_i \in X$ non era essenziale, e dunque la dipendenza $X \ra A$ può essere sostituita da $X' \ra A$. Questo discorso vale per ogni dipendenza che abbia più di un membro nella parte sinistra.
+		
+		\item Per il passo 3, verificare se una dipendenza $(X \ra A) \in F$ è essenziale è più o meno semplice come prima: definiamo $G = F - (X \ra A)$. Poiché G è un sottoinsieme di F, ogni cosa deducibile da G è deducibile anche da F. A questo punto calcoliamo la chiusura di X sotto l'insieme di dipendenze G: se nella chiusura figura l'attributo A, significa che riusciamo comunque a raggiungere l'attributo A grazie alle dipendenze G, e dunque $X \ra A$ risulta ridondante; altrimenti va mantenuta.
+	\end{itemize}
+	
+	\begin{esempio}{Esempio di deduzione della copertura minimale di F}{}
+		Supponiamo di avere già completato il Passo 1 (parti destre a singleton) e di partire dal seguente insieme di dipendenze funzionali:
+		\[
+		F = \{ AB \to C, \quad A \to D, \quad D \to C, \quad BC \to E \}
+		\]
+		
+		Analizziamo esclusivamente le dipendenze che presentano \textbf{più di un attributo nella parte sinistra}, ovvero $AB \to C$ e $BC \to E$:
+		
+		\begin{enumerate}
+			\item \textbf{Analisi di $AB \to C$:}
+			\begin{itemize}
+				\item \textit{Proviamo a eliminare $B$} (rimane $A$): calcoliamo la chiusura $(A)^+_F$ rispetto all'insieme corrente $F$. Partendo da $\{A\}$, tramite $A \to D$ otteniamo $D$, e tramite $D \to C$ otteniamo $C$. Dunque:
+				\[
+				(A)^+_F = \{A, D, C\}
+				\]
+				Poiché il determinato $C \in (A)^+_F$, l'attributo $B$ è \textbf{ridondante} e può essere rimosso. La dipendenza $AB \to C$ viene sostituita da $A \to C$.
+				\item Poiché ora la dipendenza ridotta ($A \to C$) ha un solo attributo a sinistra, l'analisi su di essa termina. L'insieme aggiornato diventa:
+				\[
+				F' = \{ A \to C, \quad A \to D, \quad D \to C, \quad BC \to E \}
+				\]
+			\end{itemize}
+			
+			\item \textbf{Analisi di $BC \to E$:}
+			\begin{itemize}
+				\item \textit{Proviamo a eliminare $B$} (rimane $C$): calcoliamo $(C)^+_{F'} = \{C\}$. Poiché $E \notin (C)^+_{F'}$, l'attributo $B$ è \textbf{indispensabile} e viene mantenuto.
+				\item \textit{Proviamo a eliminare $C$} (rimane $B$): calcoliamo $(B)^+_{F'} = \{B\}$. Poiché $E \notin (B)^+_{F'}$, anche l'attributo $C$ è \textbf{indispensabile} e viene mantenuto.
+				\item La dipendenza rimane invariata: $BC \to E$.
+			\end{itemize}
+		\end{enumerate}
+		
+		\textbf{Risultato al termine del Passo 2} (pronto per la verifica delle dipendenze ridondanti del Passo 3):
+		\[
+		G = \{ A \to C, \quad A \to D, \quad D \to C, \quad BC \to E \}
+		\]
+		
+		Verifichiamo una dipendenza $X \to Y \in G$ alla volta, provando a rimuoverla temporaneamente ($G' = G - \{X \to Y\}$) e controllando se $Y \in (X)^+_{G'}$ (ovvero se il determinato è comunque deducibile dalle regole rimaste):
+		
+		\begin{enumerate}
+			\item \textbf{Test su $A \to C$:}
+			\begin{itemize}
+				\item Consideriamo $G' = G - \{A \to C\} = \{ A \to D, \quad D \to C, \quad BC \to E \}$.
+				\item Calcoliamo la chiusura $(A)^+_{G'}$: partendo da $\{A\}$, tramite $A \to D$ otteniamo $D$, e tramite $D \to C$ otteniamo $C$. Dunque:
+				\[
+				(A)^+_{G'} = \{A, D, C\}
+				\]
+				\item Poiché $C \in (A)^+_{G'}$, la dipendenza $A \to C$ è deducibile per transitività ed è quindi \textbf{ridondante}. La eliminiamo definitivamente:
+				\[
+				G := \{ A \to D, \quad D \to C, \quad BC \to E \}
+				\]
+			\end{itemize}
+			
+			\item \textbf{Test su $A \to D$:}
+			\begin{itemize}
+				\item \textit{Scorciatoia visiva:} l'attributo $D$ non compare nella parte destra di nessun'altra dipendenza rimasta in $G$, quindi non potrà mai essere raggiunto partendo da $A$ senza questa regola.
+				\item \textit{Verifica formale:} con $G' = \{ D \to C, \quad BC \to E \}$, otteniamo $(A)^+_{G'} = \{A\}$. Poiché $D \notin (A)^+_{G'}$, la dipendenza è \textbf{indispensabile} e viene mantenuta.
+			\end{itemize}
+			
+			\item \textbf{Test su $D \to C$:}
+			\begin{itemize}
+				\item \textit{Scorciatoia visiva:} avendo già eliminato $A \to C$ al punto 1, $C$ non compare più nella parte destra di nessun'altra dipendenza in $G$.
+				\item \textit{Verifica formale:} con $G' = \{ A \to D, \quad BC \to E \}$, otteniamo $(D)^+_{G'} = \{D\}$. Poiché $C \notin (D)^+_{G'}$, la dipendenza è \textbf{indispensabile} e viene mantenuta.
+			\end{itemize}
+			
+			\item \textbf{Test su $BC \to E$:}
+			\begin{itemize}
+				\item \textit{Scorciatoia visiva:} $E$ non compare nella parte destra di nessun'altra dipendenza in $G$.
+				\item \textit{Verifica formale:} con $G' = \{ A \to D, \quad D \to C \}$, otteniamo $(BC)^+_{G'} = \{B, C\}$. Poiché $E \notin (BC)^+_{G'}$, la dipendenza è \textbf{indispensabile} e viene mantenuta.
+			\end{itemize}
+		\end{enumerate}
+		
+		\textbf{Copertura minimale finale:}
+		\[
+		G_{\min} = \{ A \to D, \quad D \to C, \quad BC \to E \}
+		\]
+	\end{esempio}
 	
 \end{document}
