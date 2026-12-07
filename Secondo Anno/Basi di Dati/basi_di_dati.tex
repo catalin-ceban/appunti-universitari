@@ -4742,8 +4742,7 @@
 	Vediamo il seguente esempio per consolidare meglio il concetto.
 	\begin{esempio}{Esempio di decomposizione con perdita}{}
 		Immaginiamo di avere il seguente schema di relazione \texttt{R = (Docente, Sede, Corso)}, con il seguente insieme di dipendenze funzionali F = \{\texttt{Docente} $\ra$ \texttt{Sede}, \texttt{Corso} $\ra$ \texttt{Sede}\} e scegliamo come chiave la coppia (\texttt{Docente, Corso}). Possiamo vedere come tale relazione \textbf{non} sia in 3NF in quanto sono presenti solo le dipendenze parziali che coinvolgono la chiave (per l'appunto quelle descritte in F).\\
-		Decidiamo dunque di decomporre tale schema in due sottoschemi: \texttt{R1 = (Docente, Sede), R2 = (Corso, Sede)}. E' facilmente verificabile come i due sotto-schemi preservino l'insieme delle dipendenze funzionali originale, e dunque per quanto abbiamo visto finora si tratterebbe di una decomposizione corretta.
-		\newpage
+		Decidiamo dunque di decomporre tale schema in due sottoschemi: \texttt{R1 = (Docente, Sede), R2 = (Corso, Sede)}. E' facilmente verificabile come i due sotto-schemi preservino l'insieme delle dipendenze funzionali originale, e dunque per quanto abbiamo visto finora si tratterebbe di una decomposizione corretta.\\
 		Supponiamo adesso di avere un'istanza \textit{legale} della relazione R originale.
 		\begin{tabellaSemplice}{|c|c|c|}
 			Docente & Sede & Corso\\\hline
@@ -4955,5 +4954,95 @@
 		G_{\min} = \{ A \to D, \quad D \to C, \quad BC \to E \}
 		\]
 	\end{esempio}
+	
+	\subsection{Algoritmo di decomposizione}
+	Arriviamo dunque alla conclusione di tutte le osservazioni, dimostrazioni e proposizioni viste finora, fornendo un algoritmo in tempo polinomiale che, dato uno schema di relazione R e un insieme di dipendenze funzionali F, sia in grado di calcolare una decomposizioni che preservi le dipendenze, non abbia perdite di join e per la quale tutti i sotto-schemi risultino in 3NF.
+	\begin{lstlisting}[language=Python]
+		def decomposizione(R, F):
+			p = []
+			
+			# 1: Unione di tutte le dipendenze con lo stesso determinante
+			gruppi_per_determinante = {}
+			for X -> A in F:
+				gruppi_per_determinante[X].add(A)
+				
+			# 2: Creazione effettiva dei sottoschemi
+			for X, Y in gruppi_per_determinante.items():
+				sottoschema = X.union(Y)
+				p.append(sottoschema)
+				
+			# 3: Pulizia dei sottoschemi ridondanti
+			p_fin = []
+			for R_i in p:
+				contenuto = ... # controlliamo se esiste un altro sottoschema in p che contiene R_i
+				if not contenuto:
+					p_fin.append(R_i)
+					
+			# Se nessuno schema contiene una chiave di R, allora aggiungere a p un qualsiasi sottoschema che contenga una delle chiavi di R
+			
+			return p	
+	\end{lstlisting}
+	
+	\begin{algoritmo}{Decomposizione corretta di uno schema}{}
+		\begin{enumerate}
+			\item Prendiamo come parametri lo schema di partenza R e l'insieme delle dipendenze funzionali F. E' molto importante che F sia una copertura minimale, questo perché una copertura minimale ci garantisce di avere dipendenze del tipo $X \to A$ che non contengono attributi superflui a sinistra. Questo ci garantisce matematicamente che, quando trasformeremo $X \to Y$ in una tabella, X sarà una vera chiave della tabella e non una superchiave (dunque sarà minimale).
+			
+			\item Come prima cosa, prendiamo tutte le dipendenze della copertura minimale e utilizziamo la regola dell'unione per unire tutte quelle che hanno determinante uguale. In questo modo all'interno di una singola entry di \texttt{gruppi\_per\_determinante} avremo l'attributo determinante e associati ad esso tutti quelli che lo determinano.
+			
+			\item Grazie all'operazione del punto precedente, creando adesso un sottoschema per ogni entry del dizionario siamo sicuri che tale sottoschema preserverà tutte le dipendenze di partenza, in quanto noi inizialmente abbiamo riempito \texttt{gruppi\_per\_determinante} proprio partendo dall'insieme F. Adesso stiamo semplicemente costruendo ogni singolo sottoschema in modo che abbia come attributi tutti gli attributi di una entry, determinanti e determinato.
+			
+			\item In seguito dobbiamo eliminare schemi che sono interamente contenuti in altri, non perché sia sbagliato ma perché sarebbe uno spreco di spazio e duplicazione di informazioni.
+			
+			\item Le tabelle appena create \textbf{per forza} preservano le dipendenze, in quanto le abbiamo create a partire da queste. Per garantire anche che abbiano un join senza perdita dobbiamo fare in modo che almeno una di queste abbia come attributi quelli di una chiave di R, per garantire appunto la possibilità di congiungere (\texttt{JOIN}) i sottoschemi tra loro. Se nessun sottoschema dovesse avere tutti gli attributi di una chiave di R, ne aggiungiamo uno ad-hoc, contenente tutti gli attributi di una qualsiasi chiave di R, che farà da "collante universale" tra i sottoschemi.
+		\end{enumerate}
+	\end{algoritmo}
+	
+	Affinché tale algoritmo possa essere utilizzato coscienziosamente, è anche necessario dimostrare la sua correttezza, in quanto ci permette di trovare una decomposizione di uno schema non in 3NF, risolvendo tutti i problemi visti finora riguardo alle varie anomalie di memorizzazione delle informazioni.
+	\begin{dimostrazione}{Correttezza dell'algoritmo di decomposizione}{}
+		\paragraph{Parte 1: L'algoritmo produce una decomposizione}, ovvero una famiglia di insiemi di attributi la cui unione forma lo schema di partenza R.\\
+		Questo risulta ovvio in quanto:
+		\begin{itemize}
+			\item Gli attributi che compaiono in \textbf{almeno} una dipendenza di F vengono inseriti in un sottoschema (siano questi determinanti o determinati, vedi passo 3).
+			
+			\item Se dovessero esserci attributi che non appaiono in alcuna dipendenza, questi necessariamente dovranno far parte di una chiave, e dunque verranno comunque aggiunti nel sottoschema ad-hoc creato alla fine dell'algoritmo.
+		\end{itemize}
+		
+		\paragraph{Parte 2: La decomposizione p preserva le dipendenze di F}. Dobbiamo dunque dimostrare l'uguaglianza insiemistica $G = \bigcup^k_{i=1} \pi_{R_i}(F) \equiv F$, ovvero che $G^+ = F^+$. Essendo un uguaglianza insiemistica, dimostriamo entrambi i versi separatamente.
+		\begin{itemize}
+			\item $G^+ \subseteq F^+$. Questa direzione è banale, in quanto per definizione ogni dipendenza proiettata $\pi_{R_i}(F)$ è estratta direttamente da F, quindi $G \subseteq F^+$ e dunque la sua chiusura non può superare quella di F.
+			
+			\item $F^+ \subseteq G^+$. Per questa direzione, prendiamo una qualsiasi dipendenza $X \to A \in F$. Per come funziona l'algoritmo, tutti gli attributi di una dipendenza di quella forma vengono inseriti nello stesso schema $R_i$ (oppure un sopraschema, in caso siano già stati ritrovati prima). Ciò significa che $X \to A \in \pi_{R_i}(F) \subseteq G$. Poiché tutte le dipendenze di F sono in G (dato che, ricordiamo, ogni sottoschema è stato creato a partire dalle dipendenze di F, e G è proprio l'unione di tutte queste dipendenze nei sottoschemi) allora vale $F^+ \subseteq G^+$.
+		\end{itemize}
+		
+		\paragraph{Parte 3: Ogni sottoschema è in 3NF}. Ricordiamo innanzitutto la definizione di "schema in 3NF": uno schema si dice in 3NF se per ogni dipendenza non banale $V \to B$ vale che V è una superchiave oppure B è un attributo primo.\\
+		Consideriamo $R_i = XA_1A_2\dots A_h$ uno schema sintetizzato dal nostro algoritmo, ottenuto fondendo tutte dipendenze del tipo $X \to A_1, X \to A_2, \dots, X \to A_h$. Osserviamo una cosa interessante: l'attributo X è una \textbf{chiave dello schema}, in quanto:
+		\begin{itemize}
+			\item Determina tutti gli attributi dello schema (ovvio! dato che abbiamo costruito il sottoschema mettendoci proprio X e tutti gli attributi da lui determinati, in modo da preservare le dipendenze).
+			
+			\item E' un insieme minimale, diretta conseguenza del fatto che F sia una copertura minimale, e dunque non sono presenti dipendenze del tipo $X \to A_j$ con attributi ridondanti a sinistra.
+		\end{itemize}
+		Procedendo per assurdo, se esistesse anche un solo schema \textbf{non} in 3NF questo vorrebbe dire che esiste almeno una dipendenza dello schema che viola \textbf{entrambi i vincoli di definizione della terza forma normale}. Poiché, per quanto osservato prima, X è una chiave, tutti gli attributi di X sono primi. Data dunque una dipendenza del tipo $V \to B$, abbiamo necessariamente che $B \notin X$ e dunque B sarà uno degli attributi determinati da X, diciamo $A_i$. Per quanto riguarda invece l'insieme V dei determinanti, abbiamo due possibilità:
+		\begin{itemize}
+			\item Se $V \subset X$ e vale $V \to A_i \in F^+$ significa che avremmo potuto sostituire la dipendenza $X \to A_i$ con la più "corta" dipendenza $V \to A_i$. Questo contraddice l'ipotesi che F sia copertura minimale.
+			
+			\item Se invece $V \not\subset X$ allora significa che V è composto da due pezzi:
+			\begin{itemize}
+				\item Una parte $Y \subseteq X$.
+				
+				\item Una parte W non vuota presa dagli attributi a destra ($W \subseteq \{A_1, \dots, A_h\} - \{A_i\}$)
+			\end{itemize}
+		\end{itemize}
+		Quindi V = YW, e la dipendenza che viola la 3NF è della forma $YW \to A_i \in F^+$. Dimostriamo di seguito che ciò porta ad un assurdo provando che la dipendenza $X \to A_i$ è ridondante in F, contraddicendo di nuovo l'ipotesi che F sia una copertura minimale.
+		\begin{enumerate}
+			\item Definiamo $F' = F - \{X \to A_i\}$. In questo insieme vale la dipendenza $X \to YZ$ poiché, per riflessività, $Y \subseteq X$.; inoltre, poiché W contiene solo gli attributi $A_j$, sappiamo per la definizione del sottoschema che questi sono determinati da X, e dunque per la regola dell'unione è verificato anche questo lato.
+			
+			\item Sappiamo anche che $YW \to A_i$ è derivabile in F ($A_i \in (YW)_F^+$). Bisogna ora verificare: nel calcolo della chiusura di YW è mai stata usata la dipendenza $X \to A_j$? Affinché ciò sia stato possibile, vuol dire che ad un certo punto \textit{tutti gli attributi di X} sono entrati nella chiusura di YW. Sapendo che X è una chiave di $R_i$ e sapendo che $X \in (YW)_F^+$ possiamo concludere (per transitività) che $YW \to R_i$. Tuttavia avevamo visto precedentemente come YW = V, ma per V \textbf{non era una superchiave}, in quanto avremmo dovuto violare \textbf{entrambe} le regole di definizione di terza forma normale. Siccome dunque $X \to A_i$ \textbf{non} viene mai usata nel calcolo della chiusura di YW, anche toglierla non cambierebbe nulla, rendendo dunque vera l'uguaglianza $(YW)^+_{F} = (YW)^+_{F'}$. Siccome avevamo definito F' come insieme di cardinalità minore di F e abbiamo appena scoperto che rimane comunque una copertura minimale, ciò contraddice l'ipotesi che l'insieme F iniziale fosse una copertura minimale.
+		\end{enumerate}
+	\end{dimostrazione}
+	
+	\begin{proposizione}{Verifica rapida di una decomposizione valida}{}
+		Esiste un modo rapido per verificare se, dato uno schema R, una sua decomposizione $\rho = \{R_1, R_2\}$ non abbia perdite di join. Nota bene: \textbf{questo metodo funziona solo per decomposizioni di cardinalità 2}.\\
+		Si tratta di un metodo molto veloce, in quanto bisogna controllare semplicemente che valga una delle seguenti condizioni: $(R_1 \cap R_2) \to R_1$ oppure $(R_1 \cap R_2) \to R_2$. Molto banalmente parlando, tra l'intersezione dei due schemi deve essere presente un insieme di attributi che è chiave di almeno uno dei due.
+	\end{proposizione}
 	
 \end{document}

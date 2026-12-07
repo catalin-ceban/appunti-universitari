@@ -3530,5 +3530,971 @@
 		\]
 		Questo risultato contraddice l'ipotesi iniziale che $T_1$ fosse un albero di copertura minimo. Pertanto, l'ipotesi che esistano due MST distinti deve essere falsa.
 	\end{dimostrazione}
+
+	\chapter{Paradigma Divide et Impera}
+	
+	Un esempio classico di approccio ai problemi mediante il paradigma del \textbf{Divide et Impera} è l'algoritmo di ordinamento \textit{Merge Sort}. La tecnica si articola fondamentalmente in due fasi principali:
+	\begin{itemize}
+		\item \textbf{Divide}: si divide il problema iniziale in più sottoproblemi di dimensione minore, in modo ricorsivo (ad esempio, dividendo la sequenza iniziale in sottosequenze).
+		\item \textbf{Impera}: si risolvono i sottoproblemi e si combinano le soluzioni parziali per ottenere la soluzione del problema di partenza (ad esempio, ordinando le sottosequenze e unendole in un'unica sequenza ordinata più grande).
+	\end{itemize}
+	
+	\begin{teorema}{Master Theorem}{th_master_theorem}
+		Il costo computazionale di un algoritmo ricorsivo rappresentabile tramite l'equazione di ricorrenza:
+		\[
+		T(n) = a \cdot T\left(\frac{n}{b}\right) + f(n)
+		\]
+		con costanti $a \ge 1$ e $b > 1$, si può determinare frequentemente mediante il \textbf{Master Theorem}:
+		\begin{enumerate}
+			\item Se $f(n) = \Theta(n^c)$ con $c < \log_b a$, allora:
+			\[
+			T(n) = \Theta\left(n^{\log_b a}\right)
+			\]
+			\item Se $f(n) = \Theta(n^c \log^k n)$ con $c = \log_b a$ e $k \ge 0$, allora:
+			\[
+			T(n) = \Theta\left(n^{\log_b a} \log^{k+1} n\right)
+			\]
+			\item Se $f(n) = \Theta(n^c)$ con $c > \log_b a$, allora:
+			\[
+			T(n) = \Theta\left(n^c\right)
+			\]
+		\end{enumerate}
+	\end{teorema}
+	
+	Nelle richieste di progettazione e stesura di algoritmi, è spesso possibile ricavare l'equazione di ricorrenza necessaria a partire dalla complessità temporale target richiesta, riconducendosi a uno dei tre casi del Master Theorem.
+	
+	\section{Problemi classici con Divide et Impera}
+	
+	\begin{esercizio}{Massimizzazione della somma di un sottoarray}{}
+		Dato in input un array di numeri interi (contenente sia valori positivi che negativi), trovare il sottoarray contiguo che massimizza la somma dei suoi elementi.
+	\end{esercizio}
+	
+	\begin{osservazione}{Differenza tra sottoarray e sottosequenza}{}
+		È importante chiarire la distinzione terminologica tra questi due concetti:
+		\begin{itemize}
+			\item Per \textbf{sottoarray} si intende un sottoinsieme di elementi \textbf{contigui} all'interno della struttura dati originale.
+			\item Per \textbf{sottosequenza} si intende invece un qualsiasi sottoinsieme di elementi che mantiene l'ordine originale, anche \textbf{non contigui}.
+		\end{itemize}
+	\end{osservazione}
+	
+	Una prima soluzione brute-force al problema potrebbe essere la seguente:
+	
+	\begin{lstlisting}[style=stile-listings, language=Python]
+		def alg(A):
+			max_val = 0
+			temp = 0
+				for i in range(n):
+					temp = 0
+					for j in range(i, n):
+						temp += A[j]
+						if temp > max_val:
+							max_val = temp
+			return max_val
+	\end{lstlisting}
+	
+	Ci chiediamo ora se sia possibile progettare un algoritmo più efficiente con complessità temporale $\mathcal{O}(n \log n)$. 
+	
+	Ricavando l'equazione di ricorrenza tramite la tecnica del \textit{Divide et Impera}, avremo una struttura del tipo:
+	\[
+	T(n) = 2T\left(\frac{n}{2}\right) + \Theta(n)
+	\]
+	
+	Di seguito viene presentata l'implementazione dell'algoritmo ottimizzato:
+	
+	\begin{lstlisting}[style=stile-listings, language=Python, caption={Algoritmo Divide et Impera in tempo $\mathcal{O}(n \log n)$}]
+		def algMigliorata(A):
+			n = len(A)
+			if n == 0:
+				return 0
+			if n == 1:
+				return max(0, A[0])
+			
+			risDx = algMigliorata(A[0 : n // 2])
+			risSx = algMigliorata(A[n // 2 + 1 : n])
+			
+			pref_max = 0
+			pref_temp = 0
+			for i in range(n // 2 - 1, -1, -1):
+				pref_temp += A[i]
+				pref_max = max(pref_max, pref_temp)
+			
+			suf_max = 0
+			suf_temp = 0
+			for i in range(n // 2 + 1, n):
+				suf_temp += A[i]
+				suf_max = max(suf_max, suf_temp)
+			
+			return max(risDx, risSx, pref_max + suf_max)
+	\end{lstlisting}
+	
+	\begin{algoritmo}{Massima somma in un sottoarray}{}
+		L'algoritmo risolve il problema della sottosequenza a somma massima suddividendo il problema in sottoproblemi più piccoli:
+		
+		\begin{enumerate}
+			\item \textbf{Casi base}: 
+			\begin{itemize}
+				\item Se l'array è vuoto ($n = 0$), restituisce $0$.
+				
+				\item Se l'array contiene un solo elemento ($n = 1$), restituisce $\max(0, A[0])$. \textit{Nota}: siccome il nostro obiettivo è massimizzare la somma, preferiamo restituire $0$ (corrispondente alla sottosequenza vuota) piuttosto che un numero negativo.
+			\end{itemize}
+			
+			\item \textbf{Passo ricorsivo (Divisione)}:
+			L'array viene diviso a metà. Si calcolano ricorsivamente la somma massima nella metà sinistra (\texttt{risDx}) e nella metà destra (\texttt{risSx}).
+			
+			\item \textbf{Combinazione (Sottosequenza a cavallo del punto medio)}:
+			La massima somma potrebbe trovarsi a cavallo del punto di taglio medio $n/2$. È quindi necessario calcolare la massima somma prefissa verso sinistra e la massima somma suffissa verso destra:
+			\begin{itemize}
+				\item \textbf{Scorrimento a sinistra}: partendo dal centro ($n/2 - 1$) verso l'inizio dell'array, si accumulano i valori in \texttt{pref\_temp} aggiornando \texttt{pref\_max}. Poiché la variabile \texttt{pref\_max} è inizializzata a $0$, non si otterrà mai un risultato negativo.
+				\item \textbf{Scorrimento a destra}: partendo dal centro ($n/2 + 1$) verso la fine dell'array, si accumulano i valori in \texttt{suf\_temp} aggiornando \texttt{suf\_max} con lo stesso principio.
+			\end{itemize}
+			
+			\item \textbf{Risultato finale}:
+			Il valore massimo finale sarà dato dal massimo tra i tre casi possibili: la somma massima interamente a sinistra (\texttt{risDx}), interamente a destra (\texttt{risSx}), oppure la somma a cavallo del centro (\texttt{pref\_max + suf\_max}).
+		\end{enumerate}
+	\end{algoritmo}
+	
+	\begin{esercizio}{Ricerca di un indice pari al valore nell'array}{}
+		Dato un array $A$ di interi distinti e ordinati in modo strettamente crescente (ovvero per cui vale $A[i] < A[i+1]$ per ogni $i$), si richiede di trovare un indice $i$ per cui valga:
+		\[
+		A[i] = i
+		\]
+		Se tale indice esiste nell'array, l'algoritmo deve restituire $i$, altrimenti deve restituire \texttt{None}.
+	\end{esercizio}
+	
+	Proponiamo un approccio efficiente basato sulla ricerca binaria:
+	\begin{lstlisting}[style=stile-listings, language=Python]
+		def alg(A):
+			n = len(A)
+			if n == 1:
+				if A[0] == 0:
+					return 0
+				else:
+					return None
+			
+			m = n // 2
+			if A[m] == m:
+				return m
+			elif A[m] < m:
+				return alg(A[m+1 : n-1])
+			else:
+				return alg(A[0 : m-1])
+	\end{lstlisting}
+	
+	\begin{algoritmo}{Indice con valore pari all'elemento dell'array}{}
+		\begin{itemize}
+			\item \textbf{Caso base ($n = 1$)}: Se l'array contiene un solo elemento, controlliamo direttamente la posizione $0$. Se $A[0] == 0$, l'indice cercato è proprio $0$; in caso contrario, non esiste alcun elemento valido e viene restituito \texttt{None}.
+			
+			\item \textbf{Calcolo dell'elemento mediano}: Si determina l'indice centrale $m = \lfloor n/2 \rfloor$ dell'array corrente.
+			
+			\item \textbf{Valutazione della condizione}:
+			\begin{enumerate}
+				\item \textbf{Caso $A[m] == m$}: L'indice desiderato è stato individuato in posizione $m$ e viene restituito.
+				
+				\item \textbf{Caso $A[m] < m$}: La ricerca prosegue ricorsivamente nella porzione destra dell'array, ossia nell'intervallo di indici $[m+1, n-1]$.\\
+				\textbf{Motivazione teorica}: Andiamo a destra poiché sia gli indici che i valori crescono sempre di almeno $1$ ad ogni posizione. Infatti, per ipotesi l'array contiene interi distinti ed ordinati ($A[i] < A[i+1]$). Segue che per ogni $k < m$ si ha $A[k] \le A[m] - (m - k) < m - (m - k) = k$, rendendo impossibile trovare una coincidenza $A[k] = k$ nella metà sinistra.
+				
+				\item \textbf{Caso $A[m] > m$}: Per una ragione speculare alla precedente, se $A[m] > m$, l'eventuale soluzione non potrà risiedere a destra e la ricerca prosegue ricorsivamente nella porzione sinistra dell'array, ossia nell'intervallo di indici $[0, m-1]$.
+			\end{enumerate}
+		\end{itemize}
+		
+		\paragraph{Complessità computazionale:} Poiché l'ampiezza dello spazio di ricerca viene dimezzata ad ogni chiamata ricorsiva, il costo temporale dell'algoritmo è $\mathcal{O}(\log n)$, mentre il costo spaziale per lo stack della ricorsione è $\mathcal{O}(\log n)$.
+	\end{algoritmo}
+	
+	\begin{esercizio}{Ricerca del Majority Element}{}
+		Dato un array $A$ di lunghezza $n$, stabilire se esiste un \textbf{majority element}, ossia un elemento che compare più di $n/2$ volte all'interno dell'array, in tempo $\mathcal{O}(n \log n)$.
+	\end{esercizio}
+	
+	Per risolvere il problema con la tecnica del \textit{Divide et Impera}, dividiamo l'array in due metà, calcoliamo ricorsivamente il candidato maggioritario per ciascuna metà e infine verifichiamo le frequenze sul totale.
+	
+	\begin{lstlisting}[style=stile-listings, language=Python]
+		def alg(A):
+			n = len(A)
+			if n == 1:
+				return A[0]
+			
+			m = n // 2
+			maj_sx = alg(A[0 : m-1])
+			maj_dx = alg(A[m : n-1])
+			
+			if maj_sx == None and maj_dx == None:
+				return None
+			
+			if maj_sx == maj_dx:
+				return maj_sx
+			
+			count_sx, count_dx = 0, 0
+			for i in range(n):
+				if A[i] == maj_sx:
+					count_sx += 1
+				if A[i] == maj_dx:
+					count_dx += 1
+			
+			if count_sx > n / 2:
+				return maj_sx
+			elif count_dx > n / 2:
+				return maj_dx
+			else:
+				return None
+	\end{lstlisting}
+	
+	\begin{algoritmo}{Ricerca del Majority element}{}
+		Analizziamo la struttura e il funzionamento della procedura:
+		\begin{itemize}
+			\item \textbf{Caso base}: Se la lunghezza dell'array è $n = 1$, l'unico elemento presente è banalmente il candidato maggioritario della propria sottosequenza.
+			
+			\item \textbf{Fase di divisione e ricorsione}:
+			\begin{itemize}
+				\item Si calcola l'indice mediano $m = n/2$.
+				\item Viene effettuata la chiamata ricorsiva sulla metà sinistra dell'array $A[0 \dots m-1]$ per calcolare \texttt{maj\_sx}, ovvero il \textit{majority element} della sottosequenza sinistra di dimensione $n/2$.
+				\item Viene effettuata la chiamata ricorsiva sulla metà destra dell'array $A[m \dots n-1]$ per calcolare \texttt{maj\_dx}, ovvero il \textit{majority element} della sottosequenza destra di dimensione $n/2$.
+			\end{itemize}
+			
+			\item \textbf{Fase di combinazione e verifica}:
+			\begin{enumerate}
+				\item Se entrambe le chiamate restituiscono \texttt{None}, significa che nessuna delle due metà possiede un elemento maggioritario, per cui l'intero array non può averne uno e si restituisce \texttt{None}.
+				\item Se i due candidati maggioritari coincidono (\texttt{maj\_sx == maj\_dx}), l'elemento che prevale in entrambe le metà prevale anche sull'intero array, quindi viene restituito direttamente.
+				\item Se i candidati sono distinti, si azzerano i contatori \texttt{count\_sx} e \texttt{count\_dx} e si scorrere l'intero array di dimensione $n$ per contare le occorrenze effettive di ciascuno dei due candidati.
+				\item Infine, si verifica se una delle due frequenze supera la soglia di $n/2$:
+				\begin{itemize}
+					\item Se \texttt{count\_sx > n/2}, si restituisce \texttt{maj\_sx}.
+					\item Se \texttt{count\_dx > n/2}, si restituisce \texttt{maj\_dx}.
+					\item Se nessuno dei due elementi prevale sulla sequenza globale, allora non è presente alcun \textit{majority element} nell'array e si restituisce \texttt{None}.
+				\end{itemize}
+			\end{enumerate}
+		\end{itemize}
+	\end{algoritmo}
+	
+	\begin{definizione}{Minimo locale}{}
+		Sia $A$ un array di interi distinti di lunghezza $n$. Un indice $i$ (con $1 < i < n$) si dice \textbf{minimo locale} se:
+		\[
+		A[i] < A[i+1] \quad \text{e} \quad A[i] < A[i-1]
+		\]
+	\end{definizione}
+	
+	\begin{esercizio}{Ricerca del minimo locale di un array}{}
+		Dato un array A di n elementi, trovare il minimo locale dell'array.
+	\end{esercizio}
+	
+	\begin{osservazione}{Esistenza di un minimo locale}{}
+		Per \textbf{qualsiasi} array di dimensione finita contenente elementi distinti esiste sempre almeno un minimo locale.
+		\smallbreak
+		
+		Senza fornire una dimostrazione strettamente formale, consideriamo intuitivamente un array di dimensione finita contenente tutti elementi distinti: in esso esisterà sicuramente un \textbf{minimo globale}. 
+		Poiché il minimo globale è per definizione minore di tutti gli altri elementi dell'array, esso risulterà in particolare minore sia del suo eventuale predecessore che del suo eventuale successore. Di conseguenza, ogni minimo globale è a tutti gli effetti anche un \textbf{minimo locale}.
+	\end{osservazione}
+	
+	Per risolvere il problema nel tempo richiesto $\mathcal{O}(\log n)$, si impiega una strategia di tipo divide-et-impera simile alla ricerca binaria:
+	
+	\begin{lstlisting}[style=stile-listings, language=Python, caption={Algoritmo per la ricerca di un minimo locale}]
+		def sol(A):
+			n = len(A)
+			if n == 1:
+				return 0
+			if n == 2:
+				if A[0] < A[1]:
+					return 0
+				else:
+					return 1
+			
+			m = n // 2
+			if A[m] > A[m-1]:
+				return sol(A[0:m-1])
+			if A[m] > A[m+1]:
+				return sol(A[m+1:n-1])
+			
+			return m
+	\end{lstlisting}
+	
+	\begin{algoritmo}{Ricerca del minimo locale}{}
+		L'algoritmo riduce ad ogni passo la dimensione della porzione di array da analizzare:
+		\begin{enumerate}
+			\item \textbf{Casi base}:
+			\begin{itemize}
+				\item Se l'array ha lunghezza $n = 1$, l'unico elemento presente è trivialmente un minimo locale, quindi si restituisce l'indice $0$.
+				\item Se l'array ha lunghezza $n = 2$, si confrontano i due elementi e si restituisce l'indice dell'elemento minore.
+			\end{itemize}
+			
+			\item \textbf{Divisione}: Viene calcolato l'indice mediano $m = \lfloor n/2 \rfloor$.
+			
+			\item \textbf{Verifica delle condizioni e ricorsione}:
+			\begin{itemize}
+				\item Se $A[m] > A[m-1]$: ci si sposta ricorsivamente nella metà di sinistra (ovvero sul sottoarray $A[0 : m-1]$), poiché evidentemente l'elemento $A[m-1]$ rispetta in parte la definizione di minimo locale rispetto al suo successore.
+				\item Se $A[m] > A[m+1]$: per un discorso analogo e simmetrico, ci si sposta ricorsivamente nella metà di destra (sul sottoarray $A[m+1 : n-1]$).
+				\item Se nessuna delle due condizioni precedenti è verificata, significa che $A[m] < A[m-1]$ e $A[m] < A[m+1]$. Di conseguenza, il punto mediano $m$ è esso stesso un minimo locale e viene restituito.
+			\end{itemize}
+		\end{enumerate}
+		
+		Il corretto funzionamento dell'algoritmo è garantito dall'osservazione sull'esistenza del minimo locale: se un minimo locale esiste in un array di dimensione qualsiasi, esso continuerà ad esistere anche nel sottoarray selezionato dividendo il problema progressivamente.
+	\end{algoritmo}
+	
+	\chapter{Programmazione Dinamica}
+	La \textbf{programmazione dinamica} è una delle tecniche di stesura di algoritmi più importanti nel mondo dell'informatica, in quanto permette di delineare soluzioni a problemi complessi spezzandoli in sottoproblemi più piccoli e salvando i loro risultati mano a mano per evitare di ricalcolarli più volte.\\
+	Nel corso del capitolo ci concentreremo su alcuni dei pattern di programmazione fondamentali che caratterizzano questa tecnica risolutiva.
+	
+	\begin{esercizio}{Problema del riempimento della memoria}{}
+		Siano $f_1, \dots, f_n$ $n$ file di dimensioni rispettive $s_1, \dots, s_n$. Data una capacità massima $C$, si vuole trovare un sottoinsieme di file che \textbf{minimizza lo spreco} di $C$ (ovvero che \textbf{massimizza la somma delle dimensioni} dei file selezionati senza superare $C$).
+	\end{esercizio}
+	
+	Per sviluppare un approccio a questo problema basato sulla \textbf{programmazione dinamica}, procediamo definendo una tabella (matrice dei sottoproblemi):
+	
+	\begin{center}
+		\begin{tikzpicture}[scale=0.9, >=stealth]
+			% Linee divisorie di intestazione
+			\draw[thick] (0, 0) -- (0, 5);
+			\draw[thick] (0, 5) -- (6.5, 5);
+			\draw[thick] (0, 5) -- (-0.8, 5.8);
+			
+			% Colonne (Capacità)
+			\node at (0.5, 5.4) {$0$};
+			\node at (1.3, 5.4) {$1$};
+			\node at (2.1, 5.4) {$2$};
+			\node at (3.2, 5.4) {$\dots$};
+			\node at (5.5, 5.4) {$C$};
+			
+			% Righe (File considerati)
+			\node at (-0.4, 4.4) {$0$};
+			\node at (-0.4, 3.6) {$1$};
+			\node at (-0.4, 2.8) {$2$};
+			\node at (-0.4, 1.9) {$\vdots$};
+			\node at (-0.4, 0.6) {$n$};
+			
+			% Casella (i, j)
+			\draw[thick, fill=gray!10] (1.8, 2.3) rectangle (2.6, 3.1);
+			
+			% Nota integrata
+			\node[right, align=left, text=DarkOrchid3, font=\small] at (3.0, 2.7) {%
+				Nella casella di indice $i, j$\\
+				abbiamo lo \textbf{spazio massimo}\\
+				che possiamo occupare utilizzando\\
+				un sottoinsieme dei \textbf{primi $i$ file}\\
+				con una \textbf{capacità massima $j$}.
+			};
+		\end{tikzpicture}
+	\end{center}
+	Avendo definito il contenuto di una singola cella, procediamo a riempire nella matrice le righe/colonne contenenti valori \textit{banali}.
+	
+	\begin{center}
+		\begin{tikzpicture}[scale=0.95, >=stealth, thick]
+			% Linee divisorie di testa
+			\draw[line width=1.2pt] (-0.6, 3.4) -- (8.6, 3.4);
+			\draw[line width=1.2pt] (0.6, 4.2) -- (0.6, -1.8);
+			\draw[line width=1.2pt] (-0.6, 4.2) -- (0.6, 3.4);
+			
+			% Intestazioni delle colonne (Capacità j)
+			\node[rossoSapienza] at (1.2, 3.9) {\textbf{0}};
+			\node at (2.0, 3.9) {\textbf{1}};
+			\node at (2.8, 3.9) {\textbf{2}};
+			\node at (3.6, 3.9) {\textbf{3}};
+			\node at (4.6, 3.9) {\textbf{\dots}};
+			\node[blu] at (5.6, 3.9) {\textbf{$S_1$}};
+			\node at (6.8, 3.9) {\textbf{\dots}};
+			\node at (8.0, 3.9) {\textbf{$C$}};
+			
+			% Intestazioni delle righe (Elementi i)
+			\node at (0, 2.8) {\textbf{1}};
+			\node at (0, 2.0) {\textbf{2}};
+			\node at (0, 1.2) {\textbf{3}};
+			\node at (0, 0.4) {\vdots};
+			\node at (0, -0.4) {\textbf{$n$}};
+			
+			% Colonna dei valori zero evidenziata in rosso (Capacità 0)
+			\node[rossoSapienza] at (1.2, 2.8) {\textbf{0}};
+			\node[rossoSapienza] at (1.2, 2.0) {\textbf{0}};
+			\node[rossoSapienza] at (1.2, 1.2) {\textbf{0}};
+			\node[rossoSapienza] at (1.2, 0.4) {\vdots};
+			\node[rossoSapienza] at (1.2, -0.4) {\textbf{0}};
+			
+			% Riga 1 (File 1)
+			\node[blu] at (2.0, 2.8) {0};
+			\node[blu] at (2.8, 2.8) {0};
+			\node[blu] at (3.6, 2.8) {0};
+			\node[blu] at (4.6, 2.8) {\dots};
+			\node[blu] at (5.6, 2.8) {$S_1$};
+			\node[blu] at (6.3, 2.8) {$S_1$};
+			\node[blu] at (7.0, 2.8) {\dots\dots};
+			\node[blu] at (8.0, 2.8) {$S_1$};
+			
+			% Celle della relazione di ricorrenza
+			\node[draw=blu, line width=1pt, rectangle, minimum size=0.6cm] (prev_prev) at (2.8, 1.2) {};
+			\node[draw=blu, line width=1pt, rectangle, minimum size=0.6cm] (prev) at (5.6, 1.2) {};
+			\node[draw=black, line width=1pt, rectangle, minimum size=0.6cm] (curr) at (5.6, -0.4) {};
+			\node[right=4pt of curr, font=\small] {$m[i,j]$};
+			
+			% Frecce di dipendenza dinamica
+			\draw[->, blu, line width=1.2pt] (curr.north) -- (prev.south);
+			\draw[->, blu, line width=1.2pt] (prev.west) -- (prev_prev.east);
+		\end{tikzpicture}
+	\end{center}
+	
+	Come vediamo, i valori banali riguardano:
+	\begin{itemize}
+		\item La prima colonna: con capacità 0 non potremmo scegliere \textbf{nessun file}.
+		
+		\item La prima riga: siccome avremo a disposizione solo il file 1 di dimensione S$_1$ sarà possibile sceglierlo solo una volta che la capacità, rappresentata dall'indice j, sarà diventata >= del peso del file.
+	\end{itemize}
+	
+	Possiamo considerare quelli appena enunciati come dei "casi base", che ci permetteranno adesso di calcolare il valore contenuto all'interno di ogni singola cella della matrice m[i, j]:	
+	\begin{itemize}
+		\item \textbf{Se $S_i \le j$}: effettuiamo il controllo per verificare se è possibile includere il file $i$-esimo nel contenitore. Anche in questo caso, però, non è detto che vogliamo includerlo. Per decidere se il file i-esimo verrà incluso o meno, dovremo fare un confronto tra due valori della matrice:
+		\begin{itemize}
+			\item m[i-1, j], che rappresenta il valore massimo conseguibile con spazio j e scegliendo file dal sottoinsieme $f_0, \dots f_{i-1}$. Si tratta del valore immediatamente soprastante alla cella corrente, e rappresenta il massimo che siamo riusciti a conseguire finora con spazio j.
+			
+			\item m[i-1, j-S$_i$] + S$_i$, che rappresenta il caso in cui inseriamo il file nel nostro insieme. Intuitivamente, dovremo sommare lo spazio corrente S$_i$. Tuttavia non possiamo sommarlo al valore immediatamente precedente m[i-1, j], in quanto sforeremmo di capienza massima (ricordiamo la capienza massima corrente essere j). Dobbiamo dunque prendere il valore della matrice sulla colonna j - S$_i$ in quanto rappresenta il valore massimo conseguibile con il peso di $f_i$ già tolto.
+		\end{itemize}
+		
+		\item \textbf{Altrimenti ($S_i > j$)}: se non è possibile includere il file $i$-esimo a causa dello spazio insufficiente, restituiamo semplicemente la somma ottimale accumulata fino al passo precedente senza considerare $S_i$:
+		\[
+		m[i,j] = m[i-1, j]
+		\]
+	\end{itemize}
+	
+	Riempiendo la tabella secondo la relazione di ricorrenza descritta, il risultato ottimo finale del problema sarà memorizzato nella cella in basso a destra, ovvero in $m[n,C]$.
+	Avendo compreso il funzionamento teorico della struttura dati e delle dipendenze tra i sottoproblemi, procediamo con la formalizzazione dell'algoritmo.
+	
+	\begin{lstlisting}[style=stile-listings, language=Python, caption={Algoritmo per la ricerca della capienza ottima dei file}]
+		def capienzaFile(S, C):
+			n = len(S)
+			T = matrice n x C+1
+			
+			for j in range(C):
+				if S[0] <= j:
+					T[0, j] += S[0]
+				else:
+					T[0, j] = 0
+			
+			for i in range(1, n):
+				for j in range(C):
+				T[i, j] = T[i-1, j]
+					if S[i] <= j:
+						if T[i-1, j - S[i]] + S[i] > T[i, j]:
+							T[i, j] = T[i-1, j - S[i]] + S[i]
+			
+		return T[n-1, C]
+	\end{lstlisting}
+	
+	\begin{algoritmo}{Capienza File}{alg_capienza_file}
+		\begin{itemize}
+			\item \textbf{Inizializzazione della struttura dati} (\texttt{T = matrice n $\times$ C+1}):
+			Viene creata la matrice $T$ delle combinazioni, di dimensione $n \times (C+1)$, dove la riga $i$ rappresenta l'insieme dei file considerati fino all'indice $i$, e la colonna $j$ rappresenta la capienza limite disponibile.
+			
+			\item \textbf{Popolamento della prima riga} (\texttt{for j in range(C)}):
+			Si valorizza il caso base relativo al primo file $S[0]$ riempiendo le colonne di capacità $j$:
+			\begin{itemize}
+				\item Se la capienza corrente $j$ è sufficiente a contenere il primo file ($S[0] \le j$), la cella assume il valore di $S[0]$, valorizzando solo le colonne con indice di capienza almeno pari a $S[0]$.
+				\item Altrimenti, se il file non entra nella capienza $j$, la cella viene impostata a $0$.
+			\end{itemize}
+			
+			\item \textbf{Riempimento ricorsivo della tabella} (\texttt{for i in range(1, n)} e \texttt{for j in range(C)}):
+			Per ciascun file $i$-esimo successivo e per ogni capacità $j$:
+			\begin{enumerate}
+				\item Si inizializza il valore della cella corrente $T[i, j]$ copiando il valore della cella alla riga superiore $T[i-1, j]$, che rappresenta il massimo valore ottenuto finora considerando un sottoinsieme dei primi $i-1$ file.
+				
+				\item \textbf{Condizione di ammissibilità} (\texttt{if S[i] $\le$ j}): si verifica se la dimensione del file corrente $S[i]$ non supera la capacità limite $j$.
+				
+				\item \textbf{Controllo di convenienza e ottimizzazione}:
+				Si decide di prendere il file $i$-esimo \textbf{solo se} la sua aggiunta porta a un risultato migliore rispetto a quello corrente ($T[i-1, j]$).
+				Tale nuovo valore candidato è calcolato come:
+				\[
+				T[i-1, j - S[i]] + S[i]
+				\]
+				ovvero la dimensione del file corrente $S[i]$ sommata al miglior risultato ottenuto con i primi $i-1$ file sfruttando la capacità residua derivante dall'inclusione dell'$i$-esimo file ($T[i-1, j - S[i]]$).
+			\end{enumerate}
+			
+			\item \textbf{Restituzione del risultato} (\texttt{return T[n-1, C]}):
+			Al termine del calcolo, l'elemento in posizione $T[n-1, C]$ conterrà il valore ottimo complessivo per l'intero insieme dei file ed entro la capacità massima $C$.
+		\end{itemize}
+	\end{algoritmo}
+	
+	\section{Il Problema dello Zaino}
+	
+	\begin{definizione}{Problema dello Zaino (Knapsack Problem)}{}
+		Dati $n$ oggetti, in cui ciascun oggetto ha un valore $v_i$ e un peso $p_i$, e dato uno zaino di capacità massima $C$, l'obiettivo è trovare un sottoinsieme di oggetti $I \subseteq \{1, \dots, n\}$ che rispetti il vincolo sulla capacità:
+		\[
+		\sum_{i \in I} p_i \le C
+		\]
+		massimizzando al contempo il valore totale complessivo:
+		\[
+		\max \sum_{i \in I} v_i
+		\]
+	\end{definizione}
+	
+	\begin{osservazione}{Relazione con il problema dei file}{}
+		Questo problema rappresenta una generalizzazione del \textit{problema dei file}. In quel caso non era presente un vincolo separato per i valori, in quanto il valore di ciascun elemento coincideva esattamente con il suo peso ($p_i = v_i$).
+	\end{osservazione}
+	
+	Operiamo in maniera analoga al problema dei file, costruendo una matrice di programmazione dinamica $m$ di dimensione $(n+1) \times (C+1)$.
+	\begin{center}
+		\begin{tikzpicture}[scale=0.9, >=stealth]
+			% Linee divisorie di intestazione
+			\draw[thick] (0, 0) -- (0, 5);
+			\draw[thick] (0, 5) -- (6.5, 5);
+			\draw[thick] (0, 5) -- (-0.8, 5.8);
+			
+			% Colonne (Capacità)
+			\node at (0.5, 5.4) {$0$};
+			\node at (1.3, 5.4) {$1$};
+			\node at (2.1, 5.4) {$2$};
+			\node at (3.2, 5.4) {$\dots$};
+			\node at (5.5, 5.4) {$C$};
+			
+			% Righe (File considerati)
+			\node at (-0.4, 4.4) {$0$};
+			\node at (-0.4, 3.6) {$1$};
+			\node at (-0.4, 2.8) {$2$};
+			\node at (-0.4, 1.9) {$\vdots$};
+			\node at (-0.4, 0.6) {$n$};
+			
+			% Casella (i, j)
+			\draw[thick, fill=gray!10] (1.8, 2.3) rectangle (2.6, 3.1);
+			
+			% Nota integrata
+			\node[right, align=left, text=DarkOrchid3, font=\small] at (3.0, 2.7) {%
+				Nella casella di indice $i, j$\\
+				abbiamo il \textbf{valore massimo}\\
+				che possiamo occupare utilizzando\\
+				un sottoinsieme dei \textbf{primi $i$ oggetti}\\
+				con \textbf{peso totale $\leq j$}.
+			};
+		\end{tikzpicture}
+	\end{center}
+	In questo caso decidiamo di inizializzare la matrice dalla riga di indice 0, fornendoci così un primo caso base m[0, j] = 0, poiché considerando 0 oggetti non è possibile realizzare alcun valore. Ragionamento analogo per la colonna 0, che rappresenta la capienza 0 dello zaino.\\
+	Come per l'esercizio precedente si distinguono in 2 i casi per il calcolo del valore nella generica cella m[i, j]:
+	\begin{itemize}
+		\item \textbf{Caso $i \notin I$}:
+		\[
+		m[i, j] = m[i-1, j]
+		\]
+		Se non selezioniamo l'oggetto $i$, il valore massimo che si può ottenere rimane quello calcolato sulla riga precedente (considerando cioè solo i primi $i-1$ oggetti a parità di capacità $j$).
+		
+		\item \textbf{Caso $i \in I$}:
+		\[
+		m[i, j] = m[i-1, j - p_i] + v_i
+		\]
+		Se decidiamo di selezionare l'oggetto $i$, il valore diventa la somma tra il suo valore $v_i$ e il valore massimo della riga precedente con capacità residua $j - p_i$ (che rappresenta la capacità rimanente una volta sottratto il peso dell'oggetto $i$).
+	\end{itemize}
+	Come vediamo, totalmente uguale al problema precedente. L'unico ulteriore vincolo è rappresentato dal peso massimo j: dunque ogni volta prima di inserire un elemento dovremo controllare che il suo peso non sia maggiore alla capacità corrente.
+	
+	Formalmente, la relazione di ricorrenza per il calcolo di $m[i, j]$ è espressa da:
+	\[
+	m[i, j] = \begin{cases}
+		m[i-1, j] & \text{se } p_i > j \\
+		\max(m[i-1, j],\; m[i-1, j - p_i] + v_i) & \text{se } p_i \le j
+	\end{cases}
+	\]
+	
+	\begin{lstlisting}[style=stile-listings, language=Python]
+		def zaino(valori, pesi, C):
+			n = len(valori)
+			m = [[0] * (C + 1) for _ in range(n + 1)]
+			
+			for i in range(1, n + 1):
+				for j in range(C + 1):
+					m[i][j] = m[i - 1][j]
+					if pesi[i] <= j:
+						m[i][j] = max(m[i][j], m[i - 1][j - pesi[i]] + valori[i])
+			
+			return m[n][C]
+	\end{lstlisting}
+	
+	\begin{algoritmo}{Problema dello zaino}{}
+		\begin{itemize}
+			\item \textbf{Inizializzazione della matrice}: La matrice $m$ ha dimensione $(n+1) \times (C+1)$ ed è interamente inizializzata a $0$. In questo modo, sia la prima riga ($i = 0$, nessun oggetto) sia la prima colonna ($j = 0$, capacità nulla) risultano già valorizzate a $0$, costituendo i casi base.
+			
+			\item \textbf{Ereditarietà dal sotto-problema precedente}: L'istruzione \texttt{m[i][j] = m[i - 1][j]} inizializza il valore della cella corrente al massimo valore ottenibile con i primi $i-1$ oggetti alla medesima capacità $j$ (corrisponde al caso in cui l'oggetto $i$-esimo non viene inserito nello zaino).
+			
+			\item \textbf{Verifica di ammissibilità e scelta ottima}: Con l'istruzione \texttt{if pesi[i] <= j} si controlla se l'oggetto $i$-esimo può entrare nello zaino con capienza residua $j$. In caso affermativo, la cella viene aggiornata prendendo il massimo tra il valore senza l'oggetto corrente (\texttt{m[i][j]}) e il valore derivante dall'inserimento dell'oggetto $i$-esimo (\texttt{m[i - 1][j - pesi[i]] + valori[i]}).
+		\end{itemize}
+	\end{algoritmo}
+	
+	La complessità temporale dell'algoritmo risulta sempre pari a $\mathcal{O}(n \cdot C)$.
+	
+	\begin{osservazione}{Complessità pseudo-polinomiale e classe NP}{}
+		Sebbene la complessità $\mathcal{O}(n \cdot C)$ possa sembrare polinomiale, essa è in realtà \textbf{pseudo-polinomiale}. Il valore $C$ fa parte dell'input numerico e la sua dimensione in memoria è proporzionale al numero di bit necessari a rappresentarlo ($\log C$). Di conseguenza, la complessità cresce esponenzialmente rispetto alla lunghezza della rappresentazione dell'input, mantenendo il problema dello zaino all'interno della classe dei problemi \textbf{NP-difficili}.
+	\end{osservazione}
+	
+	Inoltre, se volessimo individuare l'effettivo \textbf{sottoinsieme di oggetti} che compone la soluzione ottima trovata, è possibile farlo in modo semplice ricostruendo a ritroso le decisioni prese all'interno della matrice $m$.
+	
+	\begin{lstlisting}[style=stile-listings, language=Python]
+		def trova_insieme(m, pesi, n, C):
+			sol = set()
+			peso = C
+			
+			for i in range(n, 0, -1):
+				if m[i - 1][peso] != m[i][peso]:
+					sol.add(i)
+					peso -= pesi[i]
+			
+			return sol
+	\end{lstlisting}
+	
+	\begin{algoritmo}{Ricostruzione del sottoinsieme di oggetti}{}
+		L'algoritmo parte dall'ultima decisione presa ($i = n$) e dalla capacità massima dello zaino ($peso = C$):
+		\begin{itemize}
+			\item Ad ogni passo si confronta il valore della cella corrente \texttt{m[i][peso]} con quello della riga precedente \texttt{m[i - 1][peso]}.
+			
+			\item Se i due valori differiscono (\texttt{m[i - 1][peso] != m[i][peso]}), significa che l'oggetto $i$-esimo è stato necessariamente incluso nella soluzione ottima. Di conseguenza, l'indice $i$ viene aggiunto all'insieme \texttt{sol} e la capacità residua viene aggiornata sottraendo il peso dell'oggetto scelto (\texttt{peso -= pesi[i]}).
+			
+			\item Se i due valori sono uguali, l'oggetto $i$-esimo non fa parte della soluzione e si prosegue l'analisi per l'oggetto $i-1$ mantenendo inalterata la capacità residua.
+		\end{itemize}
+	\end{algoritmo}
+	
+	\section{Sottoarray contiguo di somma massima}
+	
+	\begin{esercizio}{Ricerca del sottoarray a somma massima}{}
+		Dato un array $A$ di interi in input, trovare un algoritmo con complessità temporale $\mathcal{O}(n)$ per individuare il sottoarray contiguo che massimizza la somma dei suoi elementi.
+	\end{esercizio}
+	
+	Non possiamo ovviamente usare una matrice per memorizzare le soluzioni dei sottoproblemi (richiederebbe tempo e spazio quadratici), ma possiamo utilizzare un array ausiliario $m$, definito come segue:
+	
+	\begin{definizione}{Array ausiliario di programmazione dinamica}{}
+		Sia $m[i]$ la \textbf{somma massima} ottenibile tra tutti i sottoarray contigui che \textbf{terminano} precisamente all'indice $i$ (ovvero con l'elemento $A[i]$).
+	\end{definizione}
+	
+	La relazione di ricorrenza per il calcolo dei valori dell'array $m$ è espressa come segue:
+	\begin{align*}
+		m[0] &= A[0] \\
+		m[i] &= \max(A[i],\, A[i] + m[i-1]) \quad \forall i > 0
+	\end{align*}
+	
+	\begin{osservazione}{Estrazione della soluzione globale}{}
+		A differenza di altri problemi di programmazione dinamica, stavolta la soluzione al problema originale \textbf{non sarà} memorizzata nell'ultimo elemento dell'array $m[n-1]$, bensì sarà data dal \textbf{valore massimo} presente nell'intero array $m$:
+		\[
+		\text{Soluzione} = \max_{0 \le i < n} m[i]
+		\]
+	\end{osservazione}
+	
+	Presentiamo di seguito l'algoritmo basato su programmazione dinamica per la ricerca della somma massima all'interno di un sottoarray (problema del sottoarray di somma massima), esteso con il calcolo degli indici di inizio e fine della sequenza ottima.
+	
+	\begin{lstlisting}[style=stile-listings, language=Python]
+		def sottoarray(A):
+			n = len(A)
+			m = [0] * n
+			m[0] = A[0]
+			
+			for i in range(1, n):
+				m[i] = A[i]
+				m[i] = max(m[i], m[i-1] + A[i])
+			
+			max_val = 0
+			j = null
+			
+			for i in range(n):
+				if m[i] > max_val:
+				max_val = m[i]
+				j = i
+			
+			i = j
+			while m[i] > 0:
+				i -= 1
+			
+			return max_val, i, j
+	\end{lstlisting}
+	
+	\begin{algoritmo}{Sottoarray di somma massima}{alg_sottoarray}
+		Analizziamo nel dettaglio i passaggi chiave dell'algoritmo e le relative scelte implementative:
+		
+		\begin{itemize}
+			\item \textbf{Calcolo dei sottoarray massimi terminanti in $i$}: 
+			Nel primo ciclo \texttt{for i in range(1, n)}, applichiamo il principio della programmazione dinamica ponendo $m[i] = \max(A[i], m[i-1] + A[i])$. Ad ogni passo valutiamo se conviene estendere il sottoarray precedente o iniziare una nuova sequenza dall'elemento $A[i]$.
+			
+			\item \textbf{Determinazione dell'indice di fine ($j$)}: 
+			Se vogliamo ottenere anche gli indici limitanti del sottoarray di somma massima, siamo sicuri che l'indice di fine della soluzione corrisponde all'indice del valore massimo globale memorizzato nell'array $m$. Nel secondo ciclo \texttt{for} individuiamo tale valore massimo \texttt{max\_val} e salviamo l'indice corrispondente in $j$.
+			
+			\item \textbf{Ricostruzione dell'indice di inizio ($i$)}: 
+			Impostiamo il punto di partenza $i = j$ e risaliamo all'indietro mediante il ciclo \texttt{while m[i] > 0}. Andiamo a ritroso finché non troviamo un valore non positivo ($m[i] \le 0$), poiché un valore negativo o nullo non contribuisce in alcun modo alla somma massima totale del sottoarray.
+		\end{itemize}
+	\end{algoritmo}
+	
+	\section{Ricerca del cammino di peso massimo}
+	
+	Dato un grafo diretto $G$ con pesi positivi sugli archi, il classico algoritmo di Dijkstra consente di determinare in tempo efficiente il cammino di peso minimo tra due vertici $x$ e $y$. 
+	
+	Consideriamo ora il problema opposto: \textit{trovare il cammino di peso massimo tra due vertici dati}.
+	
+	\begin{definizione}{Cammino Hamiltoniano}{}
+		Dato un grafo non diretto $G = (V, E)$, un \textbf{cammino Hamiltoniano} è un cammino $P$ che visita ogni vertice del grafo esattamente una volta, ovvero tale che:
+		\[
+		V(P) = V(G)
+		\]
+	\end{definizione}
+	
+	Una soluzione al problema del cammino di peso massimo può essere utilizzata come subroutine per determinare se un grafo non diretto ammette un cammino Hamiltoniano.\\
+	Supponiamo di disporre di una funzione ausiliaria \texttt{cammino\_max($\vec{G}$, pesi, $u$, $v$)} in grado di restituire il peso del cammino massimo tra due nodi $u$ e $v$ in un grafo diretto. Possiamo risolvere il problema del cammino Hamiltoniano su un grafo non diretto $G$ procedendo nel seguente modo:
+	
+	\begin{lstlisting}[language=Python, caption={Verifica dell'esistenza di un cammino Hamiltoniano}]
+		def haCamminoHamiltoniano(G):
+			# 1. Costruzione del grafo diretto pesato G_dir
+			G_dir = crea_grafo_diretto_doppio(G)
+			pesi = imposta_pesi_unitari(G_dir)
+			n = len(G)
+			
+			# 2. Ricerca a forza bruta su tutte le coppie di vertici
+			for u in G_dir.V:
+				for v in G_dir.V:
+					if u != v:
+						if cammino_max(G_dir, pesi, u, v) == n - 1:
+							return True
+			
+			return False
+	\end{lstlisting}
+	
+	\begin{algoritmo}{Cammino di peso massimo}{}
+		L'algoritmo si articola in due fasi principali:
+		\begin{enumerate}
+			\item \textbf{Trasformazione del grafo in grafo diretto e pesato}:
+			\begin{itemize}
+				\item Il problema del cammino Hamiltoniano prende in input un grafo \textbf{non diretto} $G$, mentre la subroutine di calcolo del cammino massimo lavora su un grafo \textbf{diretto}. Trasformiamo quindi $G$ in un grafo orientato $\vec{G}$ sostituendo ciascun arco non orientato con una coppia di archi orientati nelle due direzioni opposte (\textbf{doppia direzione}).
+				
+				\item Questa duplicazione è fondamentale per garantire che ogni cammino semplice orientato in $\vec{G}$ corrisponda a un valido cammino non orientato in $G$.
+				
+				\item Assegniamo a ciascun arco di $\vec{G}$ un peso unitario ($w(e) = 1$ per ogni arco $e$).
+			\end{itemize}
+			
+			\item \textbf{Ricerca esaustiva (forza bruta)}:
+			\begin{itemize}
+				\item Consideriamo ogni possibile coppia di vertici distinti $(u, v) \in V(\vec{G})$.
+				
+				\item Eseguiamo la ricerca del cammino di peso massimo da $u$ a $v$. Essendo tutti i pesi degli archi pari a $1$, il valore restituito dalla funzione \texttt{cammino\_max} corrisponde esattamente al **numero di archi** che compongono tale cammino.
+				
+				\item Poiché un cammino Hamiltoniano deve toccare tutti gli $n = |V|$ nodi del grafo senza ripetizioni, esso deve essere composto esattamente da $n - 1$ archi.
+				
+				\item Di conseguenza, se per almeno una coppia $(u, v)$ esiste un cammino di peso $n - 1$, l'algoritmo conclude che il grafo ammette un cammino Hamiltoniano e restituisce \texttt{True}; altrimenti restituisce \texttt{False}.
+			\end{itemize}
+		\end{enumerate}
+	\end{algoritmo}
+	% --- NEW PAGE (81) ---
+	
+	La complessità sarà dunque $\mathcal{O}(n^2 \cdot \text{cammino\_max})$. Dipende tutto dalla procedura utilizzata per trovare il cammino massimo.
+	
+	Tuttavia, siccome la ricerca di un cammino hamiltoniano è un noto problema NP-completo, deduciamo che \textbf{non esiste} una soluzione in tempo polinomiale per l'individuazione del cammino massimo nel caso generale.
+	
+	Esiste però una soluzione efficiente quando il grafo considerato è \textbf{aciclico} (DAG).
+	
+	\begin{proposizione}{Estensione dei cammini in un DAG}{prop_estensione_cammini_dag}
+		Sia $G$ un grafo diretto aciclico con pesi $p$, sia $x \in V(G)$ e sia $(u, v) \in E(G)$.
+		
+		Se esiste un cammino $x \to u$ di peso $\alpha$, allora esiste un cammino $x \to v$ di peso $\alpha + p((u, v))$.
+	\end{proposizione}
+	
+	\begin{dimostrazione}{}{}
+		Sia $P$ un cammino da $x$ a $u$ di peso $\alpha$. Allora la sequenza $P + (u, v)$ costituisce una passeggiata da $x$ a $v$ di peso pari a $\alpha + p((u, v))$.
+		
+		L'unico vertice che potrebbe eventualmente ripetersi all'interno di questa passeggiata è $v$. Tuttavia, se $v$ si ripetesse, significherebbe che nel grafo è presente un ciclo, il che contraddice l'ipotesi fondamentale che $G$ sia un grafo aciclico. Di conseguenza, $P + (u, v)$ è a tutti gli effetti un cammino.
+	\end{dimostrazione}
+	
+	Non è possibile applicare direttamente la stessa logica dell'algoritmo di Dijkstra: se prima espandevamo il nostro insieme cercando l'arco che minimizzava la distanza complessiva da $x$, in questo caso non possiamo stabilire a priori se un cammino verso un nodo adiacente sia effettivamente di peso massimo.
+	
+	Possiamo però ragionare nel modo seguente: dato un nodo $x$ e prendendo l'arco uscente di peso massimo, sappiamo che esso rappresenta il cammino di peso massimo da $x$ a $u$ formato da \textbf{un solo arco}.\\
+	Definiamo \textbf{T[k, u]} come il \textbf{peso massimo di un cammino} da $x$ a $u$ composto da esattamente $k$ archi.
+	
+	\begin{center}
+		\begin{tikzpicture}[very thick, >=stealth, scale=1.2, baseline=(current bounding box.center)]
+			% Stile dei nodi
+			\tikzset{nodo/.style={circle, draw, thin, minimum size=0.7cm, inner sep=0pt, font=\sffamily}}
+			
+			% Posizionamento nodi
+			\node[nodo, label=below:$x$] (X) at (0, 1) {};
+			\node[nodo] (Top) at (1.5, 2) {};
+			\node[nodo] (Bot) at (1.5, 0) {};
+			\node[nodo] (Y) at (3, 1) {};
+			
+			% Valori sui nodi (1 arco, 2 archi, 3 archi)
+			\node[above=3pt of Top, font=\small] {
+				\textcolor{orange}{\textbf{2}}, \textcolor{YellowOrange}{\textbf{3}}, \textcolor{RoyalBlue}{\textbf{6}}
+			};
+			\node[below=3pt of Bot, font=\small] {
+				\textcolor{orange}{\textbf{1}}, \textcolor{YellowOrange}{\textbf{$\infty$}}, \textcolor{RoyalBlue}{\textbf{$\infty$}}
+			};
+			\node[right=3pt of Y, font=\small] {
+				\textcolor{orange}{\textbf{$\infty$}}, \textcolor{YellowOrange}{\textbf{$\infty$}}, \textcolor{RoyalBlue}{\textbf{$\infty$}}
+			};
+			
+			% Archi e pesi
+			\draw[->] (X) -- node[above left, color=violet] {\textbf{2}} (Top);
+			\draw[->] (X) -- node[below left, color=violet] {\textbf{1}} (Bot);
+			\draw[->] (Top) -- (Bot);
+			\draw[->] (Top) -- node[above right, color=violet] {\textbf{3}} (Y);
+			\draw[->] (Bot) -- node[below right, color=violet] {\textbf{2}} (Y);
+		\end{tikzpicture}
+		\hspace{1cm}
+		\begin{minipage}[c]{0.45\textwidth}
+			\begin{itemize}
+				\item[\textcolor{orange}{$\bullet$}] \textbf{Cammini massimi con 1 arco}
+				\item[\textcolor{YellowOrange}{$\bullet$}] \textbf{Cammini massimi con 2 archi}
+				\item[\textcolor{RoyalBlue}{$\bullet$}] \textbf{Cammini massimi con 3 archi}
+			\end{itemize}
+		\end{minipage}
+	\end{center}
+	
+	Il valore di ritorno dell'algoritmo sarà il valore massimo presente sulla riga di $y$ all'interno della tabella della programmazione dinamica.
+	
+	\begin{lstlisting}[language=Python]
+		def cammino_max(G, pesi, x, y):
+			T = matrice n x n
+			
+			for u in V(G):
+				if u == x:
+					T[0, u] = 0
+				else:
+					T[0, u] = Null
+			
+			for k in range(1, n):
+				for v in V(G):
+					T[k, v] = Null
+					for (u, v) in E(G):
+						if T[k-1, u] != Null and T[k-1, u] + pesi[(u, v)] > T[k, v]:
+							T[k, v] = T[k-1, u] + pesi[(u, v)]
+			
+			return max(T[k, y])
+	\end{lstlisting}
+	
+	\begin{algoritmo}{Cammino massimo in un DAG}{alg_cammino_max}
+		\begin{itemize}
+			\item \textbf{Inizializzazione della matrice}: Inizializziamo la riga $0$ della matrice impostando a $0$ il valore corrispondente al nodo sorgente $x$ ($T[0, x] = 0$), in quanto un cammino da $x$ a $x$ con $0$ archi ha peso nullo. Per ogni altro vertice $u \neq x$, impostiamo $T[0, u] = \text{\texttt{Null}}$, poiché non è ancora possibile affermare nulla sulla presenza di cammini senza archi verso tali nodi.
+			
+			\item \textbf{Aggiornamento dei cammini}: Si scorrono le lunghezze dei cammini $k$ da $1$ a $n-1$. Per ogni vertice $v$ e per ogni arco incidente $(u, v) \in E(G)$, la cella $T[k, v]$ viene aggiornata unicamente se si individua un valore strettamente maggiore a quello corrente. Questo rappresenta il classico principio della programmazione dinamica: aggiornare la soluzione parziale solo quando si trova un valore massimo migliore a cui poter aspirare.
+			
+			\item \textbf{Restituzione del risultato}: Infine, viene restituito il valore massimo calcolato sulla riga (o colonna a seconda della convenzione di memorizzazione) corrispondente al nodo destinazione $y$.
+		\end{itemize}
+	\end{algoritmo}
+	La complessità temporale complessiva dell'algoritmo risulta essere $\mathcal{O}(n(n+m))$, in quanto l'algoritmo esegue $n$ iterazioni principali e, in ciascuna di esse, esamina la struttura del grafo eseguendo un lavoro proporzionale al numero di vertici e di archi $\mathcal{O}(n + m)$.
+	
+	\section{Programmazione di processi con vincoli di precedenza}
+	
+	Consideriamo un progetto suddiviso in $n$ processi $x_1, \dots, x_n$ soggetti a una serie di vincoli di precedenza della forma $x_i \longrightarrow x_j$.
+	
+	Abbiamo già affrontato questo problema parlando degli ordini topologici. Ora lo generalizziamo: ciascun processo $x_i$ richiede un determinato tempo di esecuzione $p_i$. Vogliamo determinare:
+	\[
+	m[i] = \text{tempo di inizio del processo } i
+	\]
+	
+	Ad esempio, se il processo $x_2$ dipende dal processo $x_3$, allora il tempo di inizio di $x_2$ deve soddisfare la disequazione:
+	\[
+	m[2] \ge m[3] + p_3
+	\]
+	
+	\textbf{Obiettivo finale}: minimizzare il tempo totale necessario per completare tutti i processi, ovvero determinare la quantità:
+	\[
+	\min (\max (m[i] + p_i))
+	\]
+	
+	Dato un grafo diretto, aggiungiamo il peso $p_j$ sull'arco $(j, i)$.
+	
+	\paragraph{Esempio.}
+	Consideriamo un sistema di processi con le seguenti dipendenze:
+	\[
+	x_2 \to x_1, \quad x_3 \to x_2, \quad x_4 \to x_3, \quad x_4 \to x_2, \quad x_3 \to x_1
+	\]
+	con i seguenti tempi di esecuzione:
+	\[
+	p_1 = 10, \quad p_2 = 5, \quad p_3 = 5, \quad p_4 = 7
+	\]
+	
+	Per comodità di rappresentazione, inseriamo nel grafo un nodo iniziale fittizio $\text{START}$ che punta a tutti i nodi del sistema tramite archi con peso pari a $0$.
+	
+	\begin{center}
+		\begin{tikzpicture}[
+			scale=1.2,
+			>=stealth,
+			thick,
+			nodo/.style={circle, draw, minimum size=0.65cm, inner sep=0pt, font=\sffamily\bfseries},
+			peso/.style={font=\small\bfseries\color{blue}}
+			]
+			% Nodi
+			\node[nodo, Orange] (1) at (-3.6, 0) {1};
+			\node[nodo, Orange] (2) at (-1.2, 0) {2};
+			\node[nodo, Orange] (3) at (1.2, 0) {3};
+			\node[nodo, Orange] (4) at (3.6, 0) {4};
+			\node[font=\bfseries] (START) at (0, 1.8) {START};
+			
+			% Archi dal nodo START
+			\draw[->] (START) -- (1) node[midway, above left, peso] {0};
+			\draw[->] (START) -- (2) node[midway, left=2pt, peso] {0};
+			\draw[->] (START) -- (3) node[midway, right=2pt, peso] {0};
+			\draw[->] (START) -- (4) node[midway, above right, peso] {0};
+			
+			% Archi tra i nodi di processo
+			\draw[->] (4) -- (3) node[midway, above, peso] {7};
+			\draw[->] (3) -- (2) node[midway, above, peso] {5};
+			\draw[->] (2) -- (1) node[midway, above, peso] {5};
+			
+			% Archi curvi per vincoli di distanza 2
+			\draw[->] (4) to[bend left=35] node[midway, below, peso] {7} (2);
+			\draw[->] (3) to[bend left=35] node[midway, below, peso] {5} (1);
+		\end{tikzpicture}
+	\end{center}
+	
+	L'ordine topologico per questo grafo è chiaramente:
+	\[
+	4 \longrightarrow 3 \longrightarrow 2 \longrightarrow 1
+	\]
+	
+	Se esiste un cammino dal nodo $\text{START}$ al vertice $i$ di peso totale $m$, allora deve valere la relazione:
+	\[
+	m[i] \ge m
+	\]
+	
+	Dunque, considerato un generico cammino dalla sorgente $\text{START} \to x_{i_1} \to x_{i_2} \to \dots \to x_{i_k}$, il peso complessivo del cammino è espresso da:
+	\[
+	0 + p_{i_1} + p_{i_2} + \dots + p_{i_k}
+	\]
+	
+	Possiamo quindi determinare i tempi minimi di inizio per ciascun vertice lungo il cammino:
+	\begin{itemize}
+		\item Il nodo $x_{i_1}$ al più presto può iniziare al tempo $0$.
+		\item Il nodo $x_{i_2}$ al più presto può iniziare al tempo $0 + p_{i_1}$.
+		\item Il nodo $x_{i_3}$ al più presto può iniziare al tempo $0 + p_{i_1} + p_{i_2}$.
+	\end{itemize}
+	
+	\begin{osservazione}{Programmazione dinamica su DAG}{}
+		Posto $T[i]$ pari al peso massimo di un cammino che parte dal nodo sorgente $\text{start}$ e arriva al nodo $i$, per ogni vertice $i$, fissando $m[i] = T[i]$ si ottiene una soluzione ottimale.
+	\end{osservazione}
+	
+	\newpage
+	\section{Cammini bicolori in un DAG}
+	
+	\begin{esercizio}{Esistenza di un cammino con vertici di due colori}{}
+		Dato un grafo diretto aciclico G in cui ogni vertice ha un colore $C[v] \in \{\text{rosso}, \text{blu}\}$, stabilire se esiste un cammino da $x$ a $y$ che contenga vertici di entrambi i colori.
+	\end{esercizio}
+	
+	\paragraph{Idea di risoluzione.}
+	Possiamo risolvere il problema sfruttando l'\textbf{ordinamento topologico} dei vertici. Definiamo una tabella di programmazione dinamica $T[v]$ per memorizzare le informazioni sui colori dei cammini da $x$ a $v$:
+	
+	\[
+	T[v] = \begin{cases} 
+		R & \text{se tutti i cammini da } x \to v \text{ contengono solo vertici di colore Rosso (R)} \\
+		B & \text{se tutti i cammini da } x \to v \text{ contengono solo vertici di colore Blu (B)} \\
+		\emptyset & \text{se } \nexists \text{ alcun cammino da } x \to v \\
+		RB & \text{se } \exists \text{ un cammino da } x \to v \text{ contenente sia vertici } R \text{ che } B
+	\end{cases}
+	\]
+	
+	Seguendo l'ordine topologico, per ogni vertice $v$ dobbiamo controllare \textbf{solo gli archi entranti} e aggiornare lo stato di $T[v]$.
+	
+	\begin{algoritmo}{Cammini bicolori mediante ordine topologico}{}
+		La propagazione dello stato $T[v]$ avviene analizzando gli archi entranti nel nodo $v$ secondo la seguente logica:
+		
+		\begin{itemize}
+			\item \textbf{Inizializzazione}: Il nodo di partenza $x$ assume inizialmente lo stato pari al proprio colore $C[x]$.
+			
+			\item \textbf{Gestione dei nodi non raggiungibili}: Se un vicino entrante ha stato $\emptyset$, significa che dal nodo $x$ non è possibile raggiungere quel vertice e, data la natura aciclica del grafo (DAG), non influenzerà la raggiungibilità del nodo corrente.
+			
+			\item \textbf{Caso vicino entrante con stato $B$}:
+			\begin{itemize}
+				\item Se il nodo corrente è di colore $B$, lo stato risultante rimane $B$.
+				\item Se il nodo corrente è di colore $R$, lo stato diventa $RB$.
+			\end{itemize}
+			
+			\item \textbf{Caso vicino entrante con stato $R$}:
+			\begin{itemize}
+				\item Se il nodo corrente è di colore $R$, lo stato risultante rimane $R$.
+				\item Se il nodo corrente è di colore $B$, lo stato diventa $RB$.
+			\end{itemize}
+		\end{itemize}
+	\end{algoritmo}
+	
+	\begin{osservazione}{Estendibilità a più colori}{}
+		Questa soluzione risulta essere ottimale: anche disponendo di un numero maggiore di colori, la struttura della soluzione non cambierebbe. Aumenterebbero solamente le condizioni da verificare per ogni combinazione di colori, mantenendo del tutto inalterata la logica di fondo.
+	\end{osservazione}
 	
 \end{document}
