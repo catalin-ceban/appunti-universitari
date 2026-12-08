@@ -4164,6 +4164,56 @@
 		Abbiamo dimostrato che r è un'istanza legale, e che dunque \textbf{deve soddisfare} ogni dipendenza del tipo $X \ra A \in F^+$. Le due tuple della relazione coincidono su X? \textbf{Certamente!} Per costituzione della relazione, la prima parte contiene gli attributi $A \in Z_j$. Ma siccome sappiamo che $X = Z_0 \subseteq Z_j$ allora $A \in Z_j$, e dunque le due tuple saranno uguali anche su A.
 	\end{dimostrazione}
 	
+	\begin{esercizio}{Calcolo chiusura di X nel pratico}{}
+		Consideriamo l'insieme di dipendenze funzionali:
+		\[
+		F = \{ A \to BC, \quad CD \to E, \quad B \to D, \quad E \to A \}
+		\]
+		e l'insieme di attributi di partenza $X = \{A\}$.
+		
+		\begin{enumerate}
+			\item \textbf{Inizializzazione e primo ciclo \texttt{for}:} \\
+			Inizializziamo $Z = \{A\}$ e $S = \emptyset$. Scansioniamo tutte le dipendenze $Y \to V \in F$ verificando quali hanno la parte sinistra $Y$ contenuta in $Z$:
+			\begin{itemize}
+				\item $A \to BC$: $\{A\} \subseteq \{A\}$ è vero $\implies$ aggiungiamo $B$ e $C$ a $S$ ($S = \{B, C\}$).
+				\item $CD \to E$: $\{C, D\} \not\subseteq \{A\}$ $\implies$ ignorata.
+				\item $B \to D$: $\{B\} \not\subseteq \{A\}$ $\implies$ ignorata.
+				\item $E \to A$: $\{E\} \not\subseteq \{A\}$ $\implies$ ignorata.
+			\end{itemize}
+			Al termine della scansione iniziale abbiamo $Z = \{A\}$ e $S = \{B, C\}$.
+			
+			\item \textbf{Iterazione 1 del ciclo \texttt{while} ($S \not\subseteq Z$):} \\
+			Poiché $\{B, C\} \not\subseteq \{A\}$, entriamo nel ciclo e aggiorniamo $Z \leftarrow Z \cup S = \{A, B, C\}$. Riesaminiamo $F$:
+			\begin{itemize}
+				\item $A \to BC$: $\{A\} \subseteq \{A, B, C\}$ $\implies$ $B, C$ già in $S$.
+				\item $CD \to E$: $\{C, D\} \not\subseteq \{A, B, C\}$ (manca $D$) $\implies$ ignorata.
+				\item $B \to D$: $\{B\} \subseteq \{A, B, C\}$ è ora vero $\implies$ aggiungiamo $D$ a $S$ ($S = \{B, C, D\}$).
+				\item $E \to A$: $\{E\} \not\subseteq \{A, B, C\}$ $\implies$ ignorata.
+			\end{itemize}
+			
+			\item \textbf{Iterazione 2 del ciclo \texttt{while} ($S \not\subseteq Z$):} \\
+			Poiché $\{B, C, D\} \not\subseteq \{A, B, C\}$, aggiorniamo $Z \leftarrow Z \cup S = \{A, B, C, D\}$. Riesaminiamo $F$:
+			\begin{itemize}
+				\item $A \to BC$: $\{A\} \subseteq Z$.
+				\item $CD \to E$: $\{C, D\} \subseteq \{A, B, C, D\}$ è ora vero $\implies$ aggiungiamo $E$ a $S$ ($S = \{B, C, D, E\}$).
+				\item $B \to D$: $\{B\} \subseteq Z$.
+				\item $E \to A$: $\{E\} \not\subseteq \{A, B, C, D\}$ $\implies$ ignorata.
+			\end{itemize}
+			
+			\item \textbf{Iterazione 3 del ciclo \texttt{while} ($S \not\subseteq Z$):} \\
+			Poiché $\{B, C, D, E\} \not\subseteq \{A, B, C, D\}$, aggiorniamo $Z \leftarrow Z \cup S = \{A, B, C, D, E\}$. Riesaminiamo $F$:
+			\begin{itemize}
+				\item $A \to BC$, $CD \to E$, $B \to D$: tutte soddisfatte, nessun nuovo attributo aggiunto.
+				\item $E \to A$: $\{E\} \subseteq \{A, B, C, D, E\}$ è ora vero $\implies$ aggiungiamo $A$ a $S$ ($S = \{A, B, C, D, E\}$).
+			\end{itemize}
+			
+			\item \textbf{Controllo di terminazione:} \\
+			Alla verifica successiva della condizione del \texttt{while}, abbiamo $S = \{A, B, C, D, E\} \subseteq Z = \{A, B, C, D, E\}$. Non essendoci nuovi attributi da aggiungere, il ciclo termina.
+		\end{enumerate}
+		
+		L'algoritmo restituisce $Z = \{A, B, C, D, E\} = A^+_F$. (Di conseguenza, se lo schema fosse $R(A, B, C, D, E)$, $A$ risulterebbe una chiave candidata).
+	\end{esercizio}
+	
 	\section{Calcolo delle chiavi di uno schema}
 	Come anticipato, possiamo utilizzare l'algoritmo visto precedentemente per calcolare le chiavi di uno schema. Si rimanda alla definizione di una chiave: Sezione \ref{def:chiave}.\\
 	Il trucchetto è calcolare prima la chiusura di un insieme di attributi, in modo da trovare se questo è almeno superchiave, e poi procedere a tentativi per individuare eventuali sottoinsiemi che sono sempre chiave. Come vedremo con gli esempi a venire, non sempre c'è la necessità di controllare \textbf{tutti} i sottoinsiemi dell'insieme X di partenza: in base ad alcune accortezze si possono dedurre informazioni sulla natura degli attributi e dei sottoinsiemi. Vediamo di seguito alcuni esercizi.
@@ -4709,9 +4759,65 @@
 			
 			\item Inizia adesso il ciclo while, che continua finché ci sono attributi che non abbiamo ancora scoperto. Se ciò è vero, aggiungiamo tutti quei nuovi attributi al nostro insieme Z e riprendiamo l'esplorazione locale.
 		\end{enumerate}
-	Come vediamo, man mano stiamo aggiornando l'insieme degli attributi Z, e dunque saremo sempre in grado di raggiungere un maggior numero di attributi. Dal punto di vista di noi progettisti, tale algoritmo potrà dichiararsi concluso con successo quando avremo Z = R.
+		Come vediamo, man mano stiamo aggiornando l'insieme degli attributi Z, e dunque saremo sempre in grado di raggiungere un maggior numero di attributi. Dal punto di vista di noi progettisti, tale algoritmo potrà dichiararsi concluso con successo quando avremo Z = R.
 	\end{algoritmo}
-	L'utilità di questi algoritmi sta nel fatto che ci permettono di calcolare \textit{quali dipendenze funzionali vengono conservate nella decomposizione}. Notiamo però una scorciatoia che può prevenire molti calcoli: è inutile controllare le dipendenze $X \ra Y \in F$ per cui $X, Y \in R_i$ dato che, per definizione di decomposizione, noi stiamo partendo da un'istanza legale R, per cui la dipendenza $X \ra Y \in F$ è soddisfatta, e dunque sarà soddisfatta anche in tutti i sottoschemi che contengono quei due sottoinsiemi di attributi.\\
+	L'utilità di questi algoritmi sta nel fatto che ci permettono di calcolare \textit{quali dipendenze funzionali vengono conservate nella decomposizione}. Notiamo però una scorciatoia che può prevenire molti calcoli: è inutile controllare le dipendenze $X \ra Y \in F$ per cui $X, Y \in R_i$ dato che, per definizione di decomposizione, noi stiamo partendo da un'istanza legale R, per cui la dipendenza $X \ra Y \in F$ è soddisfatta, e dunque sarà soddisfatta anche in tutti i sottoschemi che contengono quei due sottoinsiemi di attributi.
+	
+	\begin{esercizio}{Chiusura di X in G da F nel pratico}{}
+		Consideriamo lo schema $R(A, B, C, D)$, l'insieme di dipendenze funzionali:
+		\[
+		F = \{ A \to B, \quad B \to C, \quad C \to D, \quad D \to A \}
+		\]
+		la decomposizione $\rho = \{ R_1(A, B), \; R_2(B, C), \; R_3(C, D) \}$ ($k = |\rho| = 3$), e l'insieme di attributi di cui vogliamo calcolare la chiusura $X = \{A\}$.
+		
+		\begin{enumerate}
+			\item \textbf{Inizializzazione e primo ciclo \texttt{for} (passata iniziale sui sottoschemi):} \\
+			Poniamo $Z = \{A\}$ e $S = \emptyset$. Iteriamo su ciascuno dei $k = 3$ sottoschemi $R_i \in \rho$:
+			\begin{itemize}
+				\item \textbf{Per $i = 1$ ($R_1 = \{A, B\}$):}
+				\begin{itemize}
+					\item \texttt{attributi\_presenti} $= Z \cap R_1 = \{A\} \cap \{A, B\} = \{A\}$.
+					\item Calcoliamo la chiusura in $F$ e proiettiamo su $R_1$: $\{A\}^+_F \cap R_1 = \{A, B, C, D\} \cap \{A, B\} = \{A, B\}$.
+					\item Aggiorniamo $S \leftarrow S \cup \{A, B\} = \{A, B\}$.
+				\end{itemize}
+				\item \textbf{Per $i = 2$ ($R_2 = \{B, C\}$):}
+				\begin{itemize}
+					\item \texttt{attributi\_presenti} $= Z \cap R_2 = \{A\} \cap \{B, C\} = \emptyset$.
+					\item $\emptyset^+_F \cap R_2 = \emptyset$. $S$ resta $\{A, B\}$.
+				\end{itemize}
+				\item \textbf{Per $i = 3$ ($R_3 = \{C, D\}$):}
+				\begin{itemize}
+					\item \texttt{attributi\_presenti} $= Z \cap R_3 = \{A\} \cap \{C, D\} = \emptyset$.
+					\item $\emptyset^+_F \cap R_3 = \emptyset$. $S$ resta $\{A, B\}$.
+				\end{itemize}
+			\end{itemize}
+			
+			\item \textbf{Iterazione 1 del ciclo \texttt{while not S.issubset(Z)}:} \\
+			Poiché $S = \{A, B\} \not\subseteq Z = \{A\}$, entriamo nel ciclo e aggiorniamo $Z \leftarrow Z \cup S = \{A, B\}$. Ripetiamo la scansione sui $3$ sottoschemi:
+			\begin{itemize}
+				\item \textbf{Per $i = 1$ ($R_1 = \{A, B\}$):} $Z \cap R_1 = \{A, B\} \implies \{A, B\}^+_F \cap R_1 = \{A, B\}$.
+				\item \textbf{Per $i = 2$ ($R_2 = \{B, C\}$):} $Z \cap R_2 = \{B\} \implies \{B\}^+_F \cap R_2 = \{B, C, D, A\} \cap \{B, C\} = \{B, C\}$. \\
+				Aggiorniamo $S \leftarrow S \cup \{B, C\} = \{A, B, C\}$.
+				\item \textbf{Per $i = 3$ ($R_3 = \{C, D\}$):} $Z \cap R_3 = \emptyset \implies \emptyset$.
+			\end{itemize}
+			
+			\item \textbf{Iterazione 2 del ciclo \texttt{while not S.issubset(Z)}:} \\
+			Poiché $S = \{A, B, C\} \not\subseteq Z = \{A, B\}$, aggiorniamo $Z \leftarrow Z \cup S = \{A, B, C\}$ e ripetiamo il ciclo \texttt{for}:
+			\begin{itemize}
+				\item \textbf{Per $i = 1$ ($R_1 = \{A, B\}$):} $Z \cap R_1 = \{A, B\} \implies \{A, B\}$.
+				\item \textbf{Per $i = 2$ ($R_2 = \{B, C\}$):} $Z \cap R_2 = \{B, C\} \implies \{B, C\}$.
+				\item \textbf{Per $i = 3$ ($R_3 = \{C, D\}$):} $Z \cap R_3 = \{C\} \implies \{C\}^+_F \cap R_3 = \{C, D, A, B\} \cap \{C, D\} = \{C, D\}$. \\
+				Aggiorniamo $S \leftarrow S \cup \{C, D\} = \{A, B, C, D\}$.
+			\end{itemize}
+			
+			\item \textbf{Iterazione 3 del ciclo \texttt{while not S.issubset(Z)} e terminazione:} \\
+			Poiché $S = \{A, B, C, D\} \not\subseteq Z = \{A, B, C\}$, aggiorniamo $Z \leftarrow Z \cup S = \{A, B, C, D\}$. Rieseguendo il ciclo \texttt{for} sui tre sottoschemi non vengono scoperti nuovi attributi, per cui $S$ resta $\{A, B, C, D\}$. \\
+			Al controllo successivo della guardia, la condizione $S \subseteq Z$ ($\{A, B, C, D\} \subseteq \{A, B, C, D\}$) risulta finalmente vera e il ciclo termina.
+		\end{enumerate}
+		
+		L'algoritmo restituisce $Z = \{A, B, C, D\} = A^+_G$. Osserviamo che poiché $D \in A^+_G$, la decomposizione $\rho$ preserva anche la dipendenza $D \to A$ (che non era contenuta direttamente in alcun singolo sottoschema, ma viene recuperata per transitività attraverso $A \to B$, $B \to C$ e $C \to D$).
+	\end{esercizio}
+	
 	Tuttavia, come abbiamo visto con l'algoritmo per il calcolo della chiusura di un insieme di attributi, non c'è la necessità di seguire macchinosamente tutte le istruzioni, anche perché spesso e volentieri sono duplicate o poco intuitive. I trucchi logici che si devono tenere a mente sono i seguenti:
 	
 	\begin{enumerate}
@@ -4850,6 +4956,58 @@
 		\end{enumerate}
 	\end{algoritmo}
 	Si tratta di un algoritmo molto lungo e complesso, però abbastanza intuitivo una volta che si entra dentro il meccanismo.
+	Di seguito un esercizio di esempio.
+	
+	\begin{esercizio}{Decomposizione senza perdita di join nel pratico}{}
+		Consideriamo lo schema di relazione $R(A, B, C, D, E)$ (con $n = |R| = 5$ attributi), il seguente insieme di dipendenze funzionali $F$:
+		\[
+		F = \{ A \to B, \quad B \to C, \quad C \to D, \quad D \to E \}
+		\]
+		e la decomposizione $\rho = \{ R_1(A, B), \; R_2(B, C, D), \; R_3(A, C, E) \}$ (con $m = |\rho| = 3$ sottoschemi). \\
+		
+		\begin{enumerate}
+			\item \textbf{Fase 1 — Inizializzazione della tabella (Tableau):} \\
+			Costruiamo una matrice $m \times n$ ($3 \times 5$) in cui ogni riga $i$ corrisponde a un sottoschema $R_i \in \rho$ e ogni colonna $j$ corrisponde a un attributo di $R$. Inseriamo $a_j$ se l'attributo $j$-esimo appartiene a $R_i$, altrimenti inseriamo il simbolo distinto $b_{ij}$:
+			\[
+			\begin{array}{c|ccccc}
+				& A & B & C & D & E \\
+				\hline
+				R_1(A, B)    & a_1 & a_2 & b_{13} & b_{14} & b_{15} \\
+				R_2(B, C, D) & b_{21} & a_2 & a_3 & a_4 & b_{25} \\
+				R_3(A, C, E) & a_1 & b_{32} & a_3 & b_{34} & a_5 \\
+			\end{array}
+			\]
+			
+			\item \textbf{Fase 2 — Ciclo iterativo (\texttt{while True}) di uguaglianza dei simboli:} \\
+			Esaminiamo ripetutamente tutte le dipendenze $X \to Y \in F$, forzando due righe $t_1, t_2$ che coincidono sulle colonne di $X$ a coincidere anche sulle colonne di $Y$ (dando sempre priorità ai simboli $a_j$ rispetto ai simboli $b_{ij}$):
+			
+			\begin{itemize}
+				\item \textbf{Iterazione 1:}
+				\begin{itemize}
+					\item \textit{Applichiamo $A \to B$:} Le righe $R_1$ e $R_3$ hanno entrambe $a_1$ nella colonna $A$ ($t_1[A] = t_3[A] = a_1$). Devono quindi coincidere anche su $B$: poiché $R_1[B] = a_2$ e $R_3[B] = b_{32}$, aggiorniamo $R_3[B] \leftarrow a_2$ (\texttt{tabella\_modificata = True}).
+					\item \textit{Applichiamo $B \to C$:} Ora tutte e tre le righe $R_1, R_2, R_3$ possiedono $a_2$ nella colonna $B$. Devono quindi coincidere anche su $C$: poiché $R_2[C] = a_3$ e $R_3[C] = a_3$, mentre $R_1[C] = b_{13}$, aggiorniamo $R_1[C] \leftarrow a_3$.
+					\item \textit{Applichiamo $C \to D$:} Ora $R_1, R_2, R_3$ hanno tutte $a_3$ nella colonna $C$. Poiché $R_2[D] = a_4$, propaghiamo $a_4$ anche nelle altre righe: $R_1[D] \leftarrow a_4$ e $R_3[D] \leftarrow a_4$.
+					\item \textit{Applichiamo $D \to E$:} Ora $R_1, R_2, R_3$ hanno tutte $a_4$ nella colonna $D$. Poiché $R_3[E] = a_5$, propaghiamo $a_5$ anche nelle altre righe: $R_1[E] \leftarrow a_5$ e $R_2[E] \leftarrow a_5$.
+				\end{itemize}
+			\end{itemize}
+			
+			Al termine della prima iterazione, la tabella risultante è:
+			\[
+			\begin{array}{c|ccccc}
+				& A & B & C & D & E \\
+				\hline
+				R_1(A, B)    & \mathbf{a_1} & \mathbf{a_2} & \mathbf{a_3} & \mathbf{a_4} & \mathbf{a_5} \\
+				R_2(B, C, D) & b_{21} & a_2 & a_3 & a_4 & a_5 \\
+				R_3(A, C, E) & \mathbf{a_1} & \mathbf{a_2} & \mathbf{a_3} & \mathbf{a_4} & \mathbf{a_5} \\
+			\end{array}
+			\]
+			
+			\item \textbf{Fase 3 — Controllo di terminazione (\texttt{esiste\_riga\_tutte\_A}):} \\
+			Al termine dell'iterazione verifichiamo se esiste almeno una riga composta interamente da simboli $a_j$. Sia la riga $R_1$ sia la riga $R_3$ contengono la sequenza completa $(a_1, a_2, a_3, a_4, a_5)$.
+		\end{enumerate}
+		
+		L'algoritmo termina immediatamente restituendo \texttt{True}: la decomposizione $\rho$ gode della proprietà di \textbf{join senza perdita} (\textit{lossless join}) rispetto a $F$.
+	\end{esercizio}
 	
 	\subsection{Copertura minimale di un insieme di dip. funzionali}
 	Abbiamo finalmente visto quali sono le due caratteristiche che rendono corretta una decomposizione, e abbiamo anche scoperto come verificare che una decomposizione rispetti tali proprietà. Prima di introdurre l'algoritmo di decomposizione definitivo dobbiamo però fare una precisazione, che ci porterà all'introduzione del concetto teorico di cui parla la sezione. L'algoritmo che vedremo a breve ci permetterà, dato uno schema R e un insieme di dipendenze F, di ottenere una decomposizione valida di R, che conservi le dipendenze di partenza e che non abbia perdite di join. Tuttavia tale algoritmo \textbf{non restituisce l'unica decomposizione possibile}, anche perché spesso non ne esiste solo una. L'output ricevuto può essere determinato dall'insieme di dipendenze funzionali che si usa come riferimento, e si otterrebbe comunque un risultato corretto. Il punto di questa sezione è proprio quello di definire il concetto di \textbf{equivalenza di insiemi di dipendenze funzionali}, in modo da permetterci di trovare un insieme di dipendenze il più piccolo possibile ma che mantenga tutte le dipendenze di partenza (dunque rappresenti \textbf{nel complesso le stesse informazioni}, ma con una cardinalità minore). Diamo una definizione adeguata per tale concetto:
@@ -5044,5 +5202,438 @@
 		Esiste un modo rapido per verificare se, dato uno schema R, una sua decomposizione $\rho = \{R_1, R_2\}$ non abbia perdite di join. Nota bene: \textbf{questo metodo funziona solo per decomposizioni di cardinalità 2}.\\
 		Si tratta di un metodo molto veloce, in quanto bisogna controllare semplicemente che valga una delle seguenti condizioni: $(R_1 \cap R_2) \to R_1$ oppure $(R_1 \cap R_2) \to R_2$. Molto banalmente parlando, tra l'intersezione dei due schemi deve essere presente un insieme di attributi che è chiave di almeno uno dei due.
 	\end{proposizione}
+	
+	\begin{esercizio}{Decomposizione nel pratico}{}
+		Consideriamo lo schema di relazione $R(A, B, C, D, E)$ e la seguente copertura minimale $F$ delle dipendenze funzionali:
+		\[
+		F = \{ A \to B, \quad A \to C, \quad B \to C, \quad D \to E \}
+		\]
+		\textit{Nota preliminare sulle chiavi:} Osservando $F$, gli attributi $A$ e $D$ non compaiono mai nella parte destra di alcuna dipendenza e devono pertanto appartenere a ogni chiave. Calcolando la chiusura di $AD$ otteniamo $(AD)^+ = \{A, D, B, C, E\} = R$. Dunque l'unica chiave candidata di $R$ è $K = AD$.
+
+		\begin{enumerate}
+			\item \textbf{Passo 1 — Unione delle dipendenze con lo stesso determinante:} \\
+			Raggruppiamo gli attributi determinati per ciascuna parte sinistra $X$ presente in $F$:
+			\begin{itemize}
+				\item Per $X = A$: uniamo $A \to B$ e $A \to C$, ottenendo la dipendenza composta $A \to BC$.
+				\item Per $X = B$: resta $B \to C$.
+				\item Per $X = D$: resta $D \to E$.
+			\end{itemize}
+			Il dizionario \texttt{gruppi\_per\_determinante} contiene quindi:
+			\[
+			\{ A : \{B, C\}, \quad B : \{C\}, \quad D : \{E\} \}
+			\]
+			
+			\item \textbf{Passo 2 — Creazione effettiva dei sottoschemi:} \\
+			Per ciascuna coppia $(X, Y)$ creiamo il sottoschema $R_i = X \cup Y$, costruendo la lista provvisoria $\rho$:
+			\begin{itemize}
+				\item Da $A \to BC$ si genera $R_1 = \{A\} \cup \{B, C\} = ABC$.
+				\item Da $B \to C$ si genera $R_2 = \{B\} \cup \{C\} = BC$.
+				\item Da $D \to E$ si genera $R_3 = \{D\} \cup \{E\} = DE$.
+			\end{itemize}
+			Al termine del passo 2 abbiamo $\rho = \{ R_1(A, B, C), \; R_2(B, C), \; R_3(D, E) \}$.
+			
+			\item \textbf{Passo 3 — Pulizia dei sottoschemi ridondanti:} \\
+			Verifichiamo se qualche sottoschema $R_i \in \rho$ è interamente contenuto in un altro sottoschema $R_j \in \rho$ ($i \neq j$):
+			\begin{itemize}
+				\item $R_1(A, B, C)$ non è contenuto né in $R_2$ né in $R_3$ $\implies$ viene mantenuto.
+				\item $R_2(B, C)$ è strettamente contenuto in $R_1(A, B, C)$ ($\{B, C\} \subset \{A, B, C\}$) $\implies$ viene eliminato perché ridondante.
+				\item $R_3(D, E)$ non è contenuto in $R_1$ $\implies$ viene mantenuto.
+			\end{itemize}
+			La lista filtrata diventa $\rho_{\text{fin}} = \{ R_1(A, B, C), \; R_3(D, E) \}$.
+			
+			\item \textbf{Passo 4 — Verifica della presenza di una chiave (garanzia di \textit{lossless join}):} \\
+			Controlliamo se almeno uno dei sottoschemi in $\rho_{\text{fin}}$ contiene l'unica chiave $K = AD$:
+			\begin{itemize}
+				\item $AD \not\subseteq R_1(A, B, C)$
+				\item $AD \not\subseteq R_3(D, E)$
+			\end{itemize}
+			Poiché nessuno schema contiene la chiave $AD$, aggiungiamo esplicitamente a $\rho_{\text{fin}}$ il sottoschema $R_4(A, D)$ formato dagli attributi della chiave.
+		\end{enumerate}
+		
+		La decomposizione finale in 3NF, che preserva sia i dati (\textit{lossless join}) sia le dipendenze funzionali, è:
+		\[
+		\rho = \{ R_1(A, B, C), \quad R_3(D, E), \quad R_4(A, D) \}
+		\]
+	\end{esercizio}
+	
+	\chapter{La memorizzazione fisica dei dati}
+	Tutti gli argomenti discussi finora fanno parte di quell'ambito della progettazione legato più al software e alla parte "logica": l'analisi dei requisiti, la delineazione delle entità e dei rispettivi vincoli, la traduzione di uno schema concettuale nel rispettivo schema logico, ... Tutti questi discorsi ci arrivano a far capire \textit{come} progettare una buona base di dati. La fase finale di questa progettazione è scegliere \textbf{come memorizzare} i dati all'interno dei supporti di memoria. Questo perché, per la natura di una base di dati, le informazioni all'interno di questa devono essere contenute in modo permanente, e dunque non possono rimanere semplicemente memorizzate all'interno della memoria volatile dell'elaboratore.\\
+	Questo capitolo si occupa dunque di rispondere alla seguente domanda: \textit{come fa una tabella astratta (fatta di righe e colonne) a diventare byte fisici salvati su disco e ad essere acceduta velocemente}? Per costituzione, le memorie di massa sono notevolmente più capienti di quelle centrali, ma si portano il peso di essere anche più lente se si parla di accessi in lettura e scrittura.
+	Il modello relazionale risulta non solo ottimo in quanto intuitivo e matematicamente rigoroso, ma ci fornisce anche una corrispondenza diretta tra le sue strutture e la memorizzazione fisica dei dati:
+	\begin{itemize}
+		\item Una \textbf{tabella} del modello relazionale viene memorizzata come un \textbf{singolo file in memoria}. E' importante capire che i file relativi alle tabelle non sono dei file \texttt{.txt} o \texttt{.csv}, cioè non contengono righe di testo leggibili, bensì \textbf{file binari puri suddivisi in blocchi di dimensione fissa}. Ogni \textbf{blocco} contiene:
+		\begin{itemize}
+			\item Un'\textbf{intestazione}, ovvero dei metadati che servono al DBMS per capire come è organizzato quel blocco.
+			
+			\item I \textbf{record}, ovvero sequenze di byte che contengono ognuno una riga della tabella più altri metadati utili all'interpretazione di quella riga. 
+		\end{itemize}
+		
+		\item Una riga di una tabella viene memorizzata come un record, ovvero una sequenza esadecimale di byte che al proprio interno contiene:
+		\begin{itemize}
+			\item \textbf{Metadati} del record.
+			
+			\item I \textbf{dati veri e propri codificati in esadecimale}. Ciò significa che non troveremo scritto "Rossi", bensì la corrispondente codifica esadecimale utilizzando lo standard ASCII o UTF-8.
+		\end{itemize}
+		
+		\item I \textbf{campi} di una tabella non vengono propriamente memorizzati, in quanto ciò sprecherebbe moltissimi byte di memoria, bensì vengono scritti all'interno di una struttura globale al DBMS chiamata \textbf{Catalogo dei dati}: questo contiene un \textbf{dizionario che associa ad ogni tabella il nome e la dimensione di tutti i suoi campi}. In questo modo ogni schema verrà memorizzato una volta sola.\\
+		Come vediamo, però, nel caso di attributi a lunghezza fissa (come ad esempio i numeri interi) il DBMS può facilmente saltare a trovare quell'attributo all'interno di un record, in quanto si tratta di una semplice somma tra l'indirizzo di inizio del record e la dimensione di tutti i campi prima di quello cercato.
+	\end{itemize}
+	
+	\begin{esempio}{Memorizzazione fisica di una tabella}{}
+		Consideriamo lo schema relazionale \texttt{Studente(Matricola, Cognome, Età)} e supponiamo inizialmente di utilizzare tipi di dato a \textbf{lunghezza fissa}:
+		\begin{itemize}
+			\item \texttt{Matricola}: intero a $4\text{ byte}$
+			\item \texttt{Cognome}: stringa a lunghezza fissa \texttt{CHAR(10)} ($10\text{ byte}$)
+			\item \texttt{Età}: intero a $1\text{ byte}$
+		\end{itemize}
+		
+		\begin{enumerate}
+			\item \textbf{Struttura fisica di un singolo record:} \\
+			Una tupla della tabella, ad esempio $(105, \text{"Rossi"}, 21)$, viene tradotta su disco in un \textbf{record di $15\text{ byte}$} ($4 + 10 + 1$), in cui ciascun attributo corrisponde a una precisa fetta consecutiva di byte (campo):
+			\begin{center}
+				\begin{tabular}{|c|c|c|}
+					\hline
+					\texttt{00 00 00 69} & \texttt{R o s s i \_ \_ \_ \_ \_} & \texttt{15} \\
+					\hline
+					\multicolumn{1}{c}{\scriptsize $\leftarrow 4\text{ byte} \rightarrow$} & 
+					\multicolumn{1}{c}{\scriptsize $\leftarrow 10\text{ byte} \rightarrow$} & 
+					\multicolumn{1}{c}{\scriptsize $\leftarrow 1\text{ byte} \rightarrow$} \\
+					\multicolumn{1}{c}{\scriptsize \textbf{Campo 1:} Matricola} & 
+					\multicolumn{1}{c}{\scriptsize \textbf{Campo 2:} Cognome} & 
+					\multicolumn{1}{c}{\scriptsize \textbf{Campo 3:} Età} \\
+				\end{tabular}
+			\end{center}
+			
+			\item \textbf{Memorizzazione sequenziale dei record nel file:} \\
+			All'interno del file binario (\texttt{studenti.dat}), i record corrispondenti alle diverse tuple vengono memorizzati in memoria uno attaccato all'altro senza separatori di riga. Ad esempio, aggiungendo una seconda tupla $(106, \text{"Verdi"}, 22)$, essa occuperà i byte dal $16$ al $30$:
+			\begin{center}
+				\begin{tabular}{|c|c|c||c|c|c|}
+					\hline
+					\texttt{105} & \texttt{Rossi\_\_\_\_\_} & \texttt{21} & \texttt{106} & \texttt{Verdi\_\_\_\_\_} & \texttt{22} \\
+					\hline
+					\multicolumn{3}{c}{\scriptsize $\leftarrow \textbf{Record 1} \text{ (byte } 1\text{--}15\text{)} \rightarrow$} & 
+					\multicolumn{3}{c}{\scriptsize $\leftarrow \textbf{Record 2} \text{ (byte } 16\text{--}30\text{)} \rightarrow$} \\
+				\end{tabular}
+			\end{center}
+			Questo ci è possibile in quanto conosciamo a priori la dimensione di ogni record, e dunque possiamo saltare da un record all'altro semplicemente sommando man mano agli indirizzi la dimensione del record.
+			
+			\item \textbf{Nota sulla differenza tra formato e lunghezza (\texttt{CHAR} vs \texttt{VARCHAR}):} \\
+			Dire che tutti i record di un file hanno lo \textit{stesso formato} non implica che abbiano necessariamente la \textit{stessa lunghezza} in byte, bensì che possiedono lo stesso numero e lo stesso tipo di campi nello stesso ordine. Se al posto di un campo a lunghezza fissa come \texttt{CHAR(10)} si utilizzasse un campo a lunghezza variabile come \texttt{VARCHAR}, il record relativo a \texttt{"Rossi"} ($5$ caratteri) risulterebbe fisicamente più corto rispetto al record relativo a \texttt{"Franceschini"} ($12$ caratteri), pur mantenendo entrambi la medesima struttura logica dei tre campi.
+		\end{enumerate}
+	\end{esempio}
+	Se un campo risulta essere a \textbf{lunghezza variabile}, allora questo viene memorizzato \textbf{dopo ogni campo a lunghezza fissa}. Inoltre, nei metadati del record è presente un parametro \texttt{offset} per ogni campo a lunghezza variabile, che indica il \textbf{byte di inizio di quel campo}.\\
+	All'interno dei record/blocchi possono inoltre esserci anche dei puntatori, ovvero dei byte il cui unico scopo è quello di puntare ad un altro indirizzo di memoria:
+	\begin{itemize}
+		\item Se si tratta di \textbf{puntatori a blocco}, allora questi conterranno l'indirizzo del blocco di memoria puntato, e si potrà dunque accedere rapidamente a tutti i record di tale blocco.
+		
+		\item Se si tratta invece di \textbf{puntatori a record}, questi saranno solitamente formati da una tupla di valori: l'indirizzo del blocco che contiene il record e la chiave di tale record. In questo modo l'accesso al record si risparmierà tutta la ricerca della chiave nel blocco e salterà subito alla riga interessata.
+	\end{itemize}
+	
+	\begin{osservazione}{Bitmap dei blocchi}{}
+		I blocchi che contengono tutti record a lunghezza fissa sono suddivisi in \textbf{aree}. Nell'intestazione del blocco sarà poi presente una sequenza di bit ognuna delle quali sarà direttamente associata ad un area: bit impostato a 0 significa che tale area è occupata; bit impostato ad 1 significa che l'area è libera. Questo permette di effettuare una scansione rapida per individuare un area libera per memorizzare un record, evitando di scorrere tutto il file.
+	\end{osservazione}
+	
+	\begin{osservazione}{Directory e blocchi a lunghezza variabile}{}
+		Quando un blocco contiene record a lunghezza variabile, il DBMS non può semplicemente suddividerlo in fette uguali. Per evitare nuovamente una scansione lineare di tutti i record al fine di trovare quello cercato, si inserisce nei metadati del blocco un piccolo indice interno chiamato \textbf{directory del blocco}, ovvero semplicemente una lista di puntatori che indica, per ogni record, il byte al quale inizia.\\
+		Così, quando il DBMS vorrà leggere il terzo record del blocco, non si dovrà scorrere tutti i record e tutti i loro campi, bensì dovrà solo accedere alla cella 3 della directory, alla cella 4, e prendere tutti i dati che stanno in mezzo ai due indirizzi. 
+	\end{osservazione}
+	
+	Avendo fatto le dovute premesse su come vengono memorizzate le tabelle e le rispettive righe, andiamo adesso a vedere le varie strategie con cui viene organizzato il complesso dei dati nel disco fisico. La scelta di una buona organizzazione è chiave per la base di dati, in quanto l'amministratore e il progettista dovranno scegliere l'opzione migliore in base alle operazioni effettuate più frequentemente.
+	
+	\section{Organizzazione seriale (File Heap)}
+	La prima strategia di organizzazione è di fatto una \textit{non organizzazione}, in quanto prevede la memorizzazione dei record nel file \textbf{in ordine cronologico di arrivo}. Ci rendiamo conto di come questa soluzione sia tanto semplice quanto inefficiente:
+	\begin{description}
+		\item[Ricerca:] la ricerca di un record all'interno di un file è semplicemente una ricerca sequenziale, che dunque richiederà un \textbf{tempo lineare nel numero di record nel blocco}. Un piccolo accorgimento avviene se stiamo cercando un record in una tabella che non ammette duplicati, dato che ciò ridurrebbe il costo a $\approx \frac{n}{2}$, ma rimaniamo comunque nell'ordine di n.
+		
+		\item[Scrittura:] si tratta dell'operazione più semplice ed immediata, in quanto ci basta inserire il record in coda all'ultimo blocco libero. Anche qui però, se la tabella non ammette valori duplicati dovrà essere effettuato un controllo su tutti i record memorizzati, portando il costo di un inserimento a $\approx \frac{n}{2}$ letture + 1 scrittura.
+		
+		\item[Modifica:] condivide lo \textbf{stesso costo della ricerca}, in quanto prima di essere modificato il record deve essere trovato, più una scrittura su disco per apportare le modifiche.
+		
+		\item[Cancellazione:] \textbf{stesso costo della ricerca}, ma prevede anche di "tappare il buco creato", spostando l'ultimo record del blocco al posto di quello appena eliminato.
+	\end{description}
+	
+	\section{Organizzazione sequenziale}
+	Quando i record di una collezione sono memorizzati secondo un criterio di ordinamento su un insieme di attributi $A_1, A_2, \dots, A_h$ si parla di \textbf{organizzazione sequenziale ordinata}. Questa organizzazione eccelle per operazioni di ricerca, in quanto stabilendo un criterio è più semplice ritrovare dei valori (prendere come esempio la ricerca binaria), ma complica leggermente la questione quando si parla ad esempio di inserimenti. Proprio per questo, tale organizzazione viene prediletta per basi di dati in cui le tabelle vengono caricate con tutti i dati insieme, in modo da poterli solo navigare velocemente.\\
+	Realisticamente parlando, si utilizzano le cosiddette \textbf{collezioni dinamiche}, ovvero strutture dati che rendono efficienti operazioni di inserimento, cancellazione e modifica. Tra queste, due sono le principali soluzioni adottate, che verranno trattate nelle seguenti sezioni.
+	
+	\subsection{File Hash}
+	Si tratta di una struttura dinamica progettata per effettuare operazioni sui record in base al valore di una chiave di ricerca, senza dover mantenere ordinati i dati fisicamente. L'idea di fondo dei \textit{File Hash} è infatti quella di \textit{calcolare invece di cercare}: se nel File Heap per cercare un record era necessario scorrere tutto il blocco, qui il file viene spezzato in tanti piccolo blocchi e, dato il valore $v$ della chiave di ricerca, si utilizza una funzione matematica (detta \textbf{funzione di hash}) per determinare univocamente in quale blocco andare a cercare. Ecco perché i File Hash sono anche detti \textbf{strutture ad accesso calcolato}.\\
+	Ogni File Hash è composto dunque da tre componenti principali:
+	\begin{description}
+		\item [Bucket:] si tratta dei \textbf{contenitori in cui è suddiviso il file}, ognuno \textbf{numerato con un numero da 0 a B-1}. Ogni bucket non rappresenta necessariamente un singolo blocco, bensì può essere anche una \textbf{lista concatenata di blocchi}: quando il primo blocco si riempie, un ultimo spazio di memoria viene lasciato per un puntatore al blocco successivo, e così via per i blocchi successivi.
+		
+		\item[Bucket directory:] si tratta semplicemente di un \textbf{Array} di B elementi che contiene al suo interno indirizzi di memoria: l'\textbf{elemento i-esimo conterrà l'indirizzo del bucket i in memoria}. Siccome i bucket vengono implementati come liste concatenate, è opportuno memorizzare anche un puntatore alla fine della lista, in modo da consentire inserimenti in tempo costante.
+		
+		\item[La funzione hash:] si tratta di una \textbf{regola matematica che prende in input il valore v della chiave di ricerca e restituisce un numero compreso tra 0 e B-1}, che rappresenta appunto il bucket di inserimento del record. Come ci si può immaginare, per il principio dei cassetti, se abbiamo un insieme di chiavi (dominio) molto ampio e un numero molto inferiore di bucket (codominio) è molto probabile che si verifichino collisioni, ovvero che più record vengano mappati nella stessa posizione. Infatti, la proprietà di una buona funzione di hash deve essere proprio quella di distribuire in modo uniforme i record tra tutti i bucket.
+	\end{description}
+	
+	\begin{osservazione}{Comune funzione di hash}{}
+		Un esempio di funzione di hash classica potrebbe essere quella che opera nel seguente modo:
+		\begin{enumerate}
+			\item Prende la sequenza di bit che formano la chiave e la suddivide k sotto-sequenze di lunghezza uguale.
+			
+			\item Converte ogni sotto-sequenza nel rispettivo numero intero e somma tutti i valori ottenuti.
+			
+			\item Prende il resto della divisione per B, ovvero il numero totale di bucket. Il risultato sarà il nostro valore di hash.
+		\end{enumerate}
+	\end{osservazione}
+	Il costo delle operazioni sarà così notevolmente ridotto: in generale basterà calcolare la funzione di hash sulla chiave di ricerca (che richiede un tempo costante) e poi posizionarsi direttamente sul blocco interessato e inserire il record in maniera seriale, come un File Heap (abbiamo già applicato la strategia dell'ordinamento, in qualche modo).
+	
+	\begin{esempio}{Costi di memorizzazione con File Hash}{}		
+		Supponiamo di avere un file contenente $NR = 180.000$ record di lunghezza fissa. Ogni record occupa $R = 250\text{ byte}$ (di cui $K = 40\text{ byte}$ per il campo chiave). Ogni blocco su disco ha dimensione $CB = 2048\text{ byte}$ ($2\text{ KB}$) e ciascun puntatore a blocco occupa $P = 4\text{ byte}$.
+		
+		Assumendo che i record siano \textit{non spanned} (non possono essere spezzati a cavallo tra due blocchi) e che i blocchi vengano allocati sempre per intero:
+		\begin{enumerate}
+			\item[a)] Utilizzando un'organizzazione hash con $B = 1500$ bucket (in cui la bucket directory memorizza per ciascun bucket sia il puntatore al primo blocco sia il puntatore all'ultimo blocco), quanti blocchi occorrono per memorizzare la bucket directory?
+			\item[b)] Quanti blocchi occorrono complessivamente per i bucket, assumendo una distribuzione uniforme dei record?
+			\item[c)] Assumendo che tutti i bucket contengano il numero medio di record, qual è il numero medio di accessi a blocco per ricercare un record presente nel file (supponendo che la bucket directory risieda su disco e non in RAM)?
+			\item[d)] Quanti bucket dovremmo creare al minimo per garantire un numero medio di accessi a blocco (escluso l'eventuale accesso alla bucket directory) inferiore o uguale a $8$?
+		\end{enumerate}
+		
+		\begin{enumerate}
+			\item[\textbf{a)}] \textbf{Calcolo dei blocchi per la Bucket Directory ($BD$):}
+			\begin{itemize}
+				\item \textit{Dimensione di ciascuna voce della directory:} Poiché la traccia richiede che la bucket directory mantenga per ogni bucket sia il puntatore al primo blocco (per le ricerche) sia il puntatore all'ultimo blocco (per gli inserimenti rapidi in coda), ogni bucket richiede una coppia di puntatori di dimensione:
+				\[
+				P_{\text{voce}} = 2 \times P = 2 \times 4\text{ byte} = 8\text{ byte}
+				\]
+				\item \textit{Numero di voci intere per blocco ($PB$):} Per evitare di spezzare una coppia di puntatori a cavallo tra due blocchi consecutivi, dividiamo la dimensione del blocco ($CB$) per la dimensione di una voce ($P_{\text{voce}}$) e prendiamo la \textbf{parte intera inferiore} ($\lfloor \cdot \rfloor$):
+				\[
+				PB = \left\lfloor \frac{CB}{2 \times P} \right\rfloor = \left\lfloor \frac{2048}{8} \right\rfloor = 256\text{ voci/blocco}
+				\]
+				\item \textit{Numero di blocchi per la bucket directory ($BD$):} Dovendo indicizzare $B = 1500$ bucket e sapendo che i blocchi vengono allocati interamente (anche l'eventuale frazione residua richiede un blocco intero), prendiamo la \textbf{parte intera superiore} ($\lceil \cdot \rceil$):
+				\[
+				BD = \left\lceil \frac{B}{PB} \right\rceil = \left\lceil \frac{1500}{256} \right\rceil = \lceil 5,859 \rceil = 6\text{ blocchi}
+				\]
+			\end{itemize}
+			
+			\item[\textbf{b)}] \textbf{Calcolo dei blocchi complessivi per i bucket ($BB$):}
+			\begin{itemize}
+				\item \textit{Numero massimo di record interi per blocco ($M$):} Poiché i record hanno lunghezza fissa, non serve una directory dei record all'inizio del blocco. Tuttavia, in ogni blocco dobbiamo riservare $P = 4\text{ byte}$ per il puntatore al successivo blocco di overflow della catena del bucket. Lo spazio utile per i dati in ciascun blocco è quindi $CB - P$. Poiché i record non possono essere spezzati tra due blocchi, prendiamo la \textbf{parte intera inferiore}:
+				\[
+				M = \left\lfloor \frac{CB - P}{R} \right\rfloor = \left\lfloor \frac{2048 - 4}{250} \right\rfloor = \left\lfloor \frac{2044}{250} \right\rfloor = \lfloor 8,176 \rfloor = 8\text{ record/blocco}
+				\]
+				\item \textit{Numero di record assegnati a ciascun bucket ($RB$):} Assumendo una distribuzione uniforme dei $NR = 180.000$ record su $B = 1500$ bucket, per non trascurare eventuali record residui della divisione dobbiamo arrotondare per eccesso (\textbf{parte intera superiore}):
+				\[
+				RB = \left\lceil \frac{NR}{B} \right\rceil = \left\lceil \frac{180.000}{1500} \right\rceil = 120\text{ record/bucket}
+				\]
+				\item \textit{Numero di blocchi per singolo bucket ($NB$):} Ogni bucket deve ospitare $RB = 120$ record e ogni blocco ne contiene al più $M = 8$. Arrotondando sempre per eccesso (\textbf{parte intera superiore}) poiché si allocano solo blocchi interi:
+				\[
+				NB = \left\lceil \frac{RB}{M} \right\rceil = \left\lceil \frac{120}{8} \right\rceil = 15\text{ blocchi/bucket}
+				\]
+				\item \textit{Numero totale di blocchi per il file hash ($BB$):} Moltiplichiamo i blocchi di un singolo bucket per il numero totale di bucket:
+				\[
+				BB = NB \times B = 15 \times 1500 = 22.500\text{ blocchi}
+				\]
+				\textit{(Nota: il calcolo ingenuo $\lceil (NR \times R)/CB \rceil$ sarebbe errato perché ignorerebbe lo spazio occupato dai puntatori di overflow, lo spreco dovuto ai record non divisibili per la taglia del blocco e la frammentazione interna all'ultimo blocco di ciascun bucket).}
+			\end{itemize}
+			
+			\item[\textbf{c)}] \textbf{Costo medio di ricerca di un record presente nel file ($MA$):}
+			\begin{itemize}
+				\item \textit{Scansione del bucket:} Dopo aver calcolato $h(v)$ in memoria principale (costo zero), la ricerca avviene esclusivamente nella catena di $NB = 15$ blocchi del bucket individuato, che è organizzato internamente come un file heap. Cercando un record presente nel file, in media dovremo scorrere metà dei blocchi del bucket:
+				\[
+				MA_{\text{bucket}} = \left\lceil \frac{NB}{2} \right\rceil = \left\lceil \frac{15}{2} \right\rceil = \lceil 7,5 \rceil = 8\text{ accessi}
+				\]
+				\item \textit{Accesso alla bucket directory:} Poiché la traccia specifica che la bucket directory risiede su disco (e non è già caricata in RAM), occorre effettuare \textbf{$1$ accesso aggiuntivo} in lettura per prelevare il blocco della directory contenente l'indirizzo del bucket:
+				\[
+				MA_{\text{totale}} = MA_{\text{bucket}} + 1 = 8 + 1 = 9\text{ accessi a blocco}
+				\]
+			\end{itemize}
+			
+			\item[\textbf{d)}] \textbf{Numero minimo di bucket ($B_{\min}$) per avere $MA_{\text{bucket}} \le 8$:}
+			\begin{itemize}
+				\item \textit{Vincolo sui blocchi per bucket ($NB$):} Affinché il numero medio di accessi nel bucket sia $MA_{\text{bucket}} = \lceil NB / 2 \rceil \le 8$, il numero massimo di blocchi consentito per ciascun bucket è:
+				\[
+				NB \le 2 \times 8 \implies NB \le 16\text{ blocchi/bucket}
+				\]
+				\item \textit{Vincolo sui record per bucket ($RB$):} Poiché ogni blocco contiene $M = 8$ record, in al più $16$ blocchi per bucket possiamo ospitare al massimo:
+				\[
+				RB \le M \times NB_{\max} = 8 \times 16 = 128\text{ record/bucket}
+				\]
+				\item \textit{Calcolo del numero minimo di bucket ($B_{\min}$):} Affinché la distribuzione uniforme dei $NR = 180.000$ record non superi i $128$ record per bucket, deve valere $\frac{NR}{B} \le 128$, da cui ricaviamo (arrotondando per eccesso poiché il numero di bucket deve essere intero):
+				\[
+				B \ge \frac{NR}{128} = \frac{180.000}{128} = 1406,25 \implies B_{\min} = 1407\text{ bucket}
+				\]
+			\end{itemize}
+		\end{enumerate}
+	\end{esempio}
+	
+	\subsection{Indici}
+	Finora abbiamo visto metodologie di memorizzazione che impongono una precisa disposizione dei record del file. Con gli indici cambiamo totalmente strategia, in quanto andremo a creare un \textbf{file separato per mantenere tutti gli indici}, in modo da garantire un accesso diretto e non seriale ai record. L'analogia è simile all'indice di un libro: per trovare una parola non sfogliamo ogni singola pagina, bensì consultiamo l'indice e saltiamo direttamente al luogo di interesse. Per i record il funzionamento è simile.
+	\smallbreak
+	
+	In generale un \textbf{indice} è dato da una \textbf{coppia di valori} (K, P), dove \textbf{K rappresenta la chiave in base a cui l'indice è organizzato} e \textbf{P un puntatore di riferimento al blocco/record identificato dalla chiave}.\\
+	Una prima distinzione tra gli indici riguarda il rapporto tra l'indice e l'ordinamento fisico dei record nel file principale:
+	\begin{description}
+		\item [CLUSTERED (Raggruppato):] l'ordinamento delle voci nell'indice coincide esattamente con l'ordinamento fisico con cui i record sono memorizzati nei blocchi del file principale.
+		
+		\item[UNCLUSTERED (Non raggruppato):] l'indice è ordinato secondo una chiave K ma i record nel file principale non seguono quell'ordinamento (magari sono ordinati per un'altra chiave).
+	\end{description}
+	
+	\begin{esempio}{Indici CLUSTERED e UNCLUSTERED nella vita reale}{}		
+		Per comprendere la differenza strutturale tra un indice \textit{clustered} e un indice \textit{unclustered}, consideriamo l'analogia di un archivio bibliotecario i cui volumi (corrispondenti ai record del file principale su disco) siano disposti fisicamente sugli scaffali (i blocchi di memoria secondaria) secondo un unico criterio di ordinamento: \textbf{l'ordine alfabetico per cognome dell'autore}.
+		
+		\begin{enumerate}
+			\item \textbf{Indice \textit{Clustered} (coerenza tra ordine logico dell'indice e ordine fisico dei dati):} \\
+			Supponiamo di costruire un indice basato sul campo \texttt{Cognome\_Autore}. Poiché i volumi nell'archivio sono già fisicamente ordinati secondo il medesimo attributo, l'ordinamento delle voci $\langle K, \text{PageID} \rangle$ nell'indice coincide perfettamente con la disposizione fisica dei record nei blocchi su disco:
+			\begin{itemize}
+				\item \textit{Struttura:} Le voci dell'indice (\texttt{Alighieri}, \texttt{Boccaccio}, \texttt{Calvino}, \dots) puntano a blocchi fisicamente consecutivi.
+				\item \textit{Impatto prestazionale:} Nelle interrogazioni su intervalli di valori (\textit{range query}, ad esempio la ricerca di tutti gli autori compresi tra \texttt{"B"} e \texttt{"D"}), una volta individuato tramite l'indice il blocco iniziale (\texttt{Boccaccio}), tutti i record successivi soddisfano il predicato si trovano fisicamente contigui nello stesso blocco o nei blocchi immediatamente adiacenti, minimizzando il numero di accessi I/O.
+				\item \textit{Vincolo di unicità:} Poiché una collezione fisica di record può essere ordinata su disco secondo un solo criterio alla volta, è possibile definire \textbf{al massimo un indice \textit{clustered}} per file.
+			\end{itemize}
+			
+			\item \textbf{Indice \textit{Unclustered} (divergenza tra ordine dell'indice e ordine fisico dei dati):} \\
+			Supponiamo ora di voler supportare interrogazioni efficienti anche sull'attributo \texttt{Anno\_Pubblicazione}, costruendo un secondo indice ordinato cronologicamente (\texttt{1320}, \texttt{1350}, \texttt{1947}, \texttt{1952}, \dots) mantenendo inalterato l'ordinamento fisico dei volumi per cognome dell'autore:
+			\begin{itemize}
+				\item \textit{Struttura:} Sebbene le voci dell'indice siano rigorosamente ordinate per anno crescente, i puntatori associati riferiscono blocchi dispersi non contiguamente sul disco (poiché record con anni di pubblicazione vicini appartengono ad autori con cognomi distanti nell'ordinamento alfabetico).
+				\item \textit{Impatto prestazionale:} Nelle interrogazioni su intervalli (es. pubblicazioni tra il \texttt{1945} e il \texttt{1955}), valori adiacenti nell'indice possono richiedere il caricamento di blocchi distinti e non adiacenti in memoria secondaria, comportando nel caso pessimo un accesso a disco per ciascun record recuperato.
+				\item \textit{Molteplicità:} Poiché non impone alcun riordinamento fisico al file principale, è possibile definire \textbf{molteplici indici \textit{unclustered}} sul medesimo file, uno per ciascun attributo o combinazione di attributi di interesse.
+			\end{itemize}
+		\end{enumerate}
+	\end{esempio}
+	
+	Ovviamente, valgono le seguenti osservazioni:
+	\begin{itemize}
+		\item Si può definire al massimo un unico indice \texttt{CLUSTERED} per ogni tabella, in quanto i record possono essere ordinati in un solo modo alla volta; simmetricamente, si possono invece definire più indici \texttt{UNCLUSTERED}.
+		
+		\item Gli indici \texttt{CLUSTERED} sono velocissimi per ricerche su intervalli e quando si devono leggere record con chiavi vicine, in quanto questi saranno memorizzati vicini anche sul disco fisico.
+	\end{itemize}
+	
+	Una seconda categoria di indici riguarda \textit{quanti puntatori contiene l'indice rispetto ai dati del file principale}:
+	\begin{description}
+		\item [DENSO:] possiede un puntatore per ogni singolo valore della chiave presente nel file principale. Se il file ha 100.000 record con chiavi distinte, l'indice denso avrà 100.000 voci.
+		
+		\item[SPARSO:] contiene una voce (K, P) per ogni blocco del file principale.
+	\end{description}
+	\begin{osservazione}{Relazione tra categorie di indici}{}
+		Il fatto che un indice sia SPARSO/DENSO è una diretta conseguenza dell'ordinamento fisico dei dati:
+		\begin{itemize}
+			\item Se l'indice è \texttt{UNCLUSTERED} allora è necessariamente anche denso, poiché non garantendo un ordinamento tra i record puntati allora è necessario che si punti ad ognuno di essi.
+			
+			\item Se l'indice è \texttt{CLUSTERED}, vuol dire che il suo ordinamento corrisponde a quello fisico dei record nel file. In tal caso l'indice può essere sia DENSO che SPARSO, in quanto è già stabilito un ordine e dunque si può scegliere se puntare ad un singolo blocco oppure ad ogni singolo record.
+		\end{itemize}
+	\end{osservazione}
+	
+	\begin{esempio}{Indici DENSI e SPARSI}{}
+		Consideriamo un file principale costituito da $3$ blocchi fisici ordinati sull'attributo \texttt{Matricola}:
+		\begin{itemize}
+			\item \textbf{Blocco 1:} \texttt{003, 005, 009, 010}
+			\item \textbf{Blocco 2:} \texttt{031, 048, 050, 099}
+			\item \textbf{Blocco 3:} \texttt{101, 123, 124, 133}
+		\end{itemize}
+		
+		\begin{enumerate}
+			\item \textbf{Indice Sparso (un puntatore per ogni blocco):} \\
+			L'indice memorizza esclusivamente il primo valore di chiave presente in ciascun blocco associato al puntatore al blocco stesso:
+			\[
+			\langle \texttt{003}, \text{Blocco 1} \rangle, \quad \langle \texttt{031}, \text{Blocco 2} \rangle, \quad \langle \texttt{101}, \text{Blocco 3} \rangle
+			\]
+			\textit{Ricerca di \texttt{048}:} Si individua nell'indice la chiave più grande minore o uguale a \texttt{048} (ovvero \texttt{031}), si carica in memoria il \textbf{Blocco 2} e si effettua la scansione interna al blocco per recuperare il record.
+			
+			\item \textbf{Indice Denso (un puntatore per ogni record):} \\
+			L'indice contiene una voce per ciascuna delle $12$ matricole presenti nel file, puntando direttamente al singolo record (coppia $\langle \text{PageID}, \text{slot} \rangle$):
+			\[
+			\langle \texttt{003}, \text{Blocco 1, slot 1} \rangle, \quad \langle \texttt{005}, \text{Blocco 1, slot 2} \rangle, \quad \dots, \quad \langle \texttt{048}, \text{Blocco 2, slot 2} \rangle, \quad \dots
+			\]
+			\textit{Ricerca di \texttt{048}:} Si individua direttamente la voce corrispondente a \texttt{048} nell'indice e si accede in modo immediato all'esatta posizione fisica del record.
+		\end{enumerate}
+	\end{esempio}
+	
+	Vediamo anche qui i principali vantaggi e svantaggi di ogni tipologia di indice:
+	\begin{itemize}
+		\item \textbf{Occupazione di memoria:}
+		\begin{itemize}
+			\item \textit{Indice Sparso:} Molto compatto, poiché contiene una sola voce per ciascun blocco dati e può spesso risiedere interamente in memoria principale.
+			\item \textit{Indice Denso:} Molto voluminoso, poiché contiene tante voci quanti sono i record del file, occupando più blocchi su disco e aumentando l'altezza delle strutture ad albero.
+		\end{itemize}
+		
+		\item \textbf{Costo di manutenzione (inserimenti e cancellazioni):}
+		\begin{itemize}
+			\item \textit{Indice Sparso:} Più leggero da aggiornare; l'inserimento o la rimozione di un record all'interno di un blocco non richiede modifiche all'indice, purché non vari la prima chiave del blocco e non si verifichi uno sdoppiamento (\textit{split}) del blocco stesso.
+			\item \textit{Indice Denso:} Più oneroso, poiché ogni singolo inserimento o cancellazione di un record comporta necessariamente l'aggiunta o la rimozione della relativa voce anche nel file indice.
+		\end{itemize}
+		
+		\item \textbf{Verifica di esistenza e interrogazioni \textit{Index-Only}:}
+		\begin{itemize}
+			\item \textit{Indice Sparso:} Non consente di stabilire se una chiave esista realmente senza leggere il blocco dati su disco, poiché l'indice indica soltanto l'intervallo di competenza del blocco.
+			\item \textit{Indice Denso:} Permette di verificare l'esistenza di un valore o eseguire conteggi (es. \texttt{SELECT COUNT(*)}) direttamente consultando l'indice, evitando l'accesso ai blocchi del file principale.
+		\end{itemize}
+	\end{itemize}
+	
+	\begin{osservazione}{Natura degli indici}{}
+		Finora, parlando degli indici, abbiamo fatto riferimento ad un cosiddetto "file principale". Questo file è proprio il file della tabella, all'interno della quale sono memorizzati i record organizzati per blocchi. L'idea degli indici nasce \textbf{non} per cambiare il modo in cui vengono memorizzati i record (potrebbe essere una conseguenza se usiamo indici CLUSTERED, in quanto questi richiedono un ordinamento naturale dei record per una chiave di ricerca) ma per \textbf{velocizzare l'accesso ai dati}. Gli indici di una tabella costituiscono infatti spesso un file a parte, contenente per l'appunto tutte le corrispondenze chiave -> puntatore utili a navigare rapidamente i record del file principale.
+	\end{osservazione}
+	
+	Nel concreto, gli indici possono essere implementati in diversi modi, che analizziamo di seguito.
+	
+	\subsubsection*{Indici ISAM}
+	Gli indici \textbf{ISAM (Indexed Sequential Access Method)} rappresentano la prima struttura ausiliaria gerarchica usata per velocizzare gli accessi ai dati.\\
+	Per costruire un indice ISAM sono necessari due file su disco che lavorano in coppia:
+	\begin{itemize}
+		\item Il \textbf{file principale contenente i dati}, ovvero N record memorizzati in B blocchi \textbf{già fisicamente ordinati in base al valore di un campo chiave K}.
+		
+		\item Il file indice ausiliario, che implementa un indice CLUSTERED (ecco perché è richiesto l'ordinamento dei dati nel file principale!!!) e SPARSO, in quanto contiene esattamente una voce per ciascuno dei B blocchi del file principale. Ogni puntatore P punta ad un blocco del file di dati, mentre K rappresenta il più piccolo valore della chiave riscontrabile all'interno di quel blocco.
+	\end{itemize}
+	Definito questo file ausiliario, non abbiamo più bisogno di cercare un record con una data chiave all'interno di tutto il file di dati, bensì è sufficiente \textbf{cercare all'interno del file indice il valore della chiave più vicino da sinistra al valore che stiamo cercando} (il più piccolo vicino), e prendere il puntatore al suo blocco: il record che stiamo cercando si troverà \textit{sicuramente} in quel blocco. Quest'operazione si traduce semplicemente in una \textbf{ricerca binaria sul file degli indici}, che avrà costo logaritmico in funzione del numero di blocchi del file di indice (dato che essendo un indice sparso saranno presenti tante corrispondenze quanti sono i blocchi).\\
+	Un parametro fondamentale nell'analisi del costo delle operazioni su un indice ISAM è il \textbf{Fan-Out (F)}, che indica il numero di coppie (K, P) presenti in un blocco del file indice. Il numero di blocchi del file ausiliario sarà dunque dato dal rapporto B/F.
+	\smallbreak
+	
+	E se il \textbf{file di dati fosse così grande} che anche il rapporto B/F risulti fuori scala? Siccome i blocchi del file indice sono già ordinati, si può applicare la stessa logica ricorsivamente: si costruisce un indice secondario sopra l'indice di primo livello all'interno del quale si memorizzano puntatori ai blocchi degli indici di primo livello e alle loro chiavi minime. Continuando a scendere in questo modo, arriveremo ad avere bisogno solo di un blocco di memoria per il livello k-esimo. Con questa implementazione sparisce anche la necessità della ricerca binaria, in quanto si sarà costruita una struttura simile ad un albero binario di ricerca e dunque sarà facilissimo individuare un dato: il costo computazionale sarà infatti di $\log_F(B)$.\\
+	L'unica vera (ma GRANDE) limitazione degli indici ISAM è il fatto che questi sono \textbf{statici}, ovvero vengono generati in batch da un file di dati già popolato e ordinato. Il problema nasce dunque quando si vuole aggiungere un nuovo record: se ci sarà spazio in uno dei blocchi già presenti, viene correttamente aggiunto in modo ordinato all'interno del file ausiliario; se così non fosse, il record verrebbe aggiunto in un \textbf{blocco di overflow disordinato} all'interno del quale sono contenuti i record in eccesso che sono stati inseriti \textbf{dopo la creazione dell'ISAM}.
+	
+	\subsubsection*{B-Tree e B+Tree}
+	Per ovviare questo problema di staticità dell'ISAM, sono state inventate delle strutture dati dinamiche apposite per la memorizzazione di grandi quantità di dati: i B-Tree e i B+Tree. Come suggerisce il nome, queste strutture dati mimano la struttura ad albero classica di molte applicazioni informatiche, di cui andiamo adesso a descrivere l'organizzazione:
+	\begin{itemize}
+		\item La \textbf{radice} dell'albero è il nodo dal quale \textbf{partono tutte le operazioni di ricerca}, e contiene \textbf{un solo blocco di memoria}.
+		
+		\item I \textbf{nodi intermedi} contengono solo chiavi di instradamento e \textbf{puntatori ai nodi dei livelli sottostanti}.
+		
+		\item Le foglie si trovano tutte allo stesso livello e contengono gli effettivi record memorizzati nel file dei dati (oppure un puntatore ad essi).
+	\end{itemize}
+	Siccome un nodo intermedio contiene solo puntatori ai nodi di livello inferiore, per massimizzare l'efficienza delle operazioni di ricerca esso gode di una struttura ben precisa: contiene al massimo F puntatori e F-1 chiavi, posizionate in modo alternato come $P_0, K_1, P_1, K_2, \dots, K_{F-1}, P_{F-1}$. La proprietà fondamentale che tale nodo rispetta è che:
+	\begin{itemize}
+		\item Il puntatore $P_0$ punta al nodo di livello inferiore che contiene \textbf{tutte chiavi con valore strettamente minore} di $K_1$.
+		
+		\item Il puntatore $P_{F-1}$ punta al nodo di livello inferiore che contiene \textbf{tutte le chiavi con valore strettamente maggiore di} $K_{F-1}$.
+		
+		\item In generale, ogni puntatore intermedio $P_i$ punta al sottoalbero che contiene le chiavi $K_i$ comprese nell'intervallo $K_i \leq K_k \leq K_{i+1}$.
+	\end{itemize}
+	In base alla natura dell'indice che vogliamo rappresentare con un B-Tree, le foglie potranno contenere:
+	\begin{itemize}
+		\item I \textbf{record di dati} corrispondenti a quella chiave, in caso di indici \textbf{CLUSTERED}.
+		
+		\item Delle \textbf{coppie (K, P) che puntano ai singoli record sparsi nel file principale}, nel caso di indici \textbf{UNCLUSTERED}.
+	\end{itemize}
+	Siccome la struttura è molto simile, l'operazione di ricerca sarà analoga a quella per gli indici ISAM.
+	\smallbreak
+	
+	La vera innovazione si verifica per le operazioni di inserimento e cancellazione, critiche nelle strutture ISAM. Il trucco per mantenere efficienti tali operazioni è di mantenere bilanciato l'albero. Anzi, siccome quando si lavora con un albero la complessità di un algoritmo è nell'ordine dell'altezza di questo, diminuendo l'altezza ridurremo anche il numero di accessi a disco effettuati. Per garantire che il B-Tree sia un albero "basso e largo", bisogna imporre il vincolo che tutti i blocchi (esclusa la radice) siano pieni almeno per metà.\\
+	La dinamicità dei B-Alberi sta proprio in come vengono sfruttate queste proprietà:
+	\begin{description}
+		\item [Inserimento:] bisogna inserire un nuovo record all'interno di un blocco. Si possono verificare 3 casistiche:
+		\begin{enumerate}
+			\item \textbf{Nel blocco c'è spazio libero}: si tratta del caso più fortunato, per cui possiamo semplicemente \textbf{inserire il nuovo record nello spazio vuoto}.
+			
+			\item \textbf{Il blocco è pieno, ma un fratello adiacente ha spazio}: in tal caso, il record viene \textbf{inserito all'interno di un nodo fratello}, ma questo comporta che venga aggiornata la chiave separatrice del nodo padre (per mantenere la proprietà di ordinamento specificata all'inizio).
+			
+			\item \textbf{Il blocco è pieno e nessun fratello ha spazio}: in tal caso si \textbf{spezza il blocco di destinazione in due blocchi distinti e il record verrà inserito all'interno di uno di questi due}. A questo punto, avendo un figlio in più, ci serve anche un padre in più, e dunque una delle chiavi contenuta in uno dei blocchi separati verrà "promossa" come nodo padre, per garantire il mantenimento dell'ordinamento tra chiavi. 
+		\end{enumerate}
+		Da notare come quest'operazione di \texttt{split} può propagarsi verso l'alto, facendo aumentare di 1 l'altezza dell'albero (se la propagazione arriva alla radice e questa risulta piena, dovrà spezzarsi anche lei).
+		
+		\item[Cancellazione:] anche qui l'operazione si divide in due casistiche principali:
+		\begin{enumerate}
+			\item \textbf{Il record è presente e la sua eliminazione mantiene il vincolo di metà blocco occupato}. In tal caso, il record può essere tranquillamente eliminato.
+			
+			\item \textbf{Il record viene eliminato ma viene violato il vincolo di metà blocco occupato}. A quel punto è necessario che uno dei suoi \textbf{fratelli gli "presti" un record}. Se questo non è possibile in quanto il prestito andrebbe a violare la limitazione inferiore della capienza del fratello, i due blocchi vengono fusi, generando un blocco unico. Stavolta, avendo ridotto di 1 il numero di figli dovremo ridurre di 1 anche il numero di padri.
+		\end{enumerate}
+		Al contrario dell'operazione di inserimento per cui l'altezza dell'albero può aumentare di 1, nella cancellazione quest'operazione di \texttt{merge} può propagarsi fino alla radice, facendo diminuire di 1 l'altezza complessiva dell'albero.
+	\end{description}
+	
+	Come ultima postilla, presentiamo le differenze sostanziali tra la struttura B-Tree e B+Tree:
+	\begin{itemize}
+		\item Nei B-Tree i \textbf{record e le chiavi possono trovarsi sia nei nodi interni che nelle foglie}. Questo rende molto scomode le scansioni sequenziali (query con \texttt{RANGE}), perché per leggere i dati in ordine bisogna fare su e giù per i livelli dell'albero.
+		
+		\item Nei B+Tree i nodi interni contengono \textbf{solo chiavi di instradamento}, mentre le \textbf{foglie contengono gli effettivi record}. Inoltre, ogni foglia possiede un puntatore al blocco precedente e quello successivo, il che rende molto rapide query che richiedono il controllo di una chiave in un range.
+	\end{itemize}
 	
 \end{document}
